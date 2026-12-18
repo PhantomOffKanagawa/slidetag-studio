@@ -14,14 +14,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PhantomOffKanagawa/slidetag-studio/releases/latest"><img src="https://img.shields.io/github/v/release/PhantomOffKanagawa/slidetag-studio?label=release&labelColor=2e2a22&color=ffb300" alt="Latest release"></a>
-  <a href="https://github.com/PhantomOffKanagawa/slidetag-studio/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/PhantomOffKanagawa/slidetag-studio/pages.yml?label=tests&labelColor=2e2a22" alt="Tests"></a>
-  <img src="https://img.shields.io/badge/runs%20on-web%20%C2%B7%20Android-ffb300?labelColor=2e2a22" alt="Runs on the web and on Android">
-  <img src="https://img.shields.io/badge/build%20step-none-ffb300?labelColor=2e2a22" alt="No build step">
-  <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-ffb300?labelColor=2e2a22" alt="License: PolyForm Noncommercial"></a>
-</p>
-
-<p align="center">
   <a href="#what-it-does"><img src="docs/readme/btn-what.png" alt="What it is" width="200"></a>
   <a href="https://phantomoffkanagawa.github.io/slidetag-studio/"><img src="docs/readme/btn-live.png" alt="Try it live" width="200"></a>
   <a href="#install"><img src="docs/readme/btn-install.png" alt="Install it" width="200"></a>
