@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="v2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#15130f" />
+    <title>SlideTag Studio</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="v2.css" />
+  </head>
+  <body>
+    <div class="v2-app" id="app">
+      <section class="v2-screen" id="screen-home" data-screen="home"></section>
+      <section class="v2-screen dark" id="screen-photo" data-screen="photo"></section>
+      <section class="v2-screen dark" id="screen-edit" data-screen="edit"></section>
+      <section class="v2-screen" id="screen-album" data-screen="album"></section>
+      <section class="v2-screen" id="screen-calendar" data-screen="calendar"></section>
+      <section class="v2-screen" id="screen-countdown" data-screen="countdown"></section>
+      <section class="v2-screen" id="screen-tags" data-screen="tags"></section>
+    </div>
+
+    <!-- Connect -->
+    <dialog id="connectSheet" class="sheet">
+      <h2 id="connectTitle">Wake your SlideTag</h2>
+      <div class="wake">
+        <svg viewBox="0 0 120 120" class="tagback" aria-hidden="true">
+          <rect x="14" y="10" width="92" height="100" rx="12" />
+          <circle cx="60" cy="54" r="30" />
+          <rect x="58" y="44" width="4" height="20" rx="1" />
+          <circle class="pulse" cx="32" cy="94" r="10" />
+          <circle class="button" cx="32" cy="94" r="5" />
+        </svg>
+        <div>
+          <p><strong>Press the button on the back</strong> once.</p>
+          <p class="hint">The blue light blinks while the tag is awake and listening. Keep it close to this device.</p>
+        </div>
+      </div>
+      <p id="connectStatus" class="status" role="status"></p>
+      <div id="connectFound" class="devices"></div>
+      <div class="actions">
+        <button class="btn primary" id="connectChoose" type="button" hidden>Choose tag</button>
+        <button class="btn primary" id="connectRetry" type="button" hidden>Try again</button>
+        <button class="btn text" id="connectOther" type="button" hidden>Use a different tag</button>
+        <button class="btn text" id="connectCancel" type="button">Cancel</button>
+      </div>
+    </dialog>
+
+    <!-- Progress -->
+    <dialog id="progressSheet" class="sheet">
+      <h2 id="progressTitle"></h2>
+      <progress id="progressBar" max="1" value="0"></progress>
+      <p id="progressStatus" class="status" role="status"></p>
+      <p id="progressTip" class="tip" hidden></p>
+      <div class="actions">
+        <button class="btn primary" id="progressRetry" type="button" hidden>Try again</button>
+        <button class="btn text" id="progressClose" type="button" hidden>Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="confirmDialog" class="sheet narrow">
+      <form method="dialog">
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmBody"></p>
+        <div class="actions">
+          <button class="btn primary" id="confirmOk" value="ok">OK</button>
+          <button class="btn text" value="cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status"></div>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

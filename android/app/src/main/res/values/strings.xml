@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SlideTag Studio</string>
+    <string name="title_activity_main">SlideTag Studio</string>
+    <string name="package_name">studio.slidetag.app</string>
+    <string name="custom_url_scheme">studio.slidetag.app</string>
+</resources>
