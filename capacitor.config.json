@@ -3,7 +3,7 @@
   "appName": "SlideTag Studio",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#15130f"
+    "backgroundColor": "#040c0e"
   },
   "plugins": {
     "BluetoothLe": {

@@ -1,11 +1,11 @@
 {
   "name": "SlideTag Studio",
   "short_name": "SlideTag",
-  "description": "Pictures, albums, calendar, countdowns and to-do lists for a KODAK SlideTag.",
+  "description": "Pictures, albums, calendar and countdowns for a KODAK SlideTag.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f1ea",
-  "theme_color": "#ffb900",
+  "background_color": "#040c0e",
+  "theme_color": "#040c0e",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

@@ -125,7 +125,7 @@ export function initTags(root) {
             ${SETTINGS.filter(([key]) => !(key === 'showAll' && isNative)).map(([key, label, hint]) => `
               <label class="v2-kv" style="cursor:pointer;padding-top:8px;padding-bottom:8px">
                 <span><span style="display:block;font-weight:600">${label}</span>${hint ? `<span style="display:block;font-size:13px;color:var(--v2-muted)">${hint}</span>` : ''}</span>
-                <input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--v2-accent);flex:0 0 auto" />
+                <input type="checkbox" role="switch" data-setting="${key}" ${settings[key] ? 'checked' : ''} />
               </label>`).join('')}
             <div style="border-top:1px solid var(--v2-line2);padding:12px 14px;display:flex;flex-direction:column;gap:8px">
               <div style="display:flex;align-items:center;justify-content:space-between"><span class="k" style="color:var(--v2-muted);font-size:15px">Bluetooth log</span><button class="v2-link" type="button" data-r="logCopy">Copy</button></div>

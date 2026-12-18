@@ -336,7 +336,7 @@ export function initAlbum(root) {
         <button class="v2-ib" type="button" data-r="menu" aria-label="More options" ${count ? '' : 'hidden'}>${icon('dots', { fill: true })}</button>
       </div>
       ${menu ? `
-        <div style="position:absolute;right:10px;top:56px;z-index:2;background:var(--v2-surface2);border:1px solid var(--v2-line);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.5);overflow:hidden">
+        <div style="position:absolute;right:10px;top:56px;z-index:2;background:var(--v2-surface2);border:1px solid var(--v2-line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.45);overflow:hidden">
           <button type="button" data-r="clearAll" style="display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:0;background:none;color:var(--v2-danger);font-size:14px;font-weight:600;cursor:pointer">${icon('trash', { size: 18 })}Remove all pictures</button>
         </div>` : ''}
       <div class="v2-scroll" style="padding:0 16px;display:flex;flex-direction:column;gap:12px">
@@ -366,7 +366,7 @@ export function initAlbum(root) {
             </div>
             <button type="button" role="switch" aria-checked="${state.shuffle}" data-r="shuffle" style="display:flex;align-items:center;justify-content:space-between;height:48px;padding:0;border:0;background:none;color:var(--v2-text);font-size:15px;font-weight:600;cursor:pointer">
               Shuffle the order
-              <span style="position:relative;width:52px;height:32px;border-radius:999px;box-sizing:border-box;${state.shuffle ? 'background:var(--v2-accent);border:2px solid var(--v2-accent)' : 'background:var(--v2-surface2);border:2px solid var(--v2-muted2)'}"><span style="position:absolute;top:50%;border-radius:50%;transition:left .12s;${state.shuffle ? 'left:22px;width:24px;height:24px;margin-top:-12px;background:var(--v2-on-accent)' : 'left:6px;width:16px;height:16px;margin-top:-8px;background:var(--v2-muted2)'}"></span></span>
+              <span class="v2-switch ${state.shuffle ? 'on' : ''}"><span></span></span>
             </button>`
             : '<div class="v2-note">Press the button on the back of the tag to see the next picture.</div>'}
         </div>

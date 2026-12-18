@@ -1,5 +1,5 @@
 // Offline shell: network first so updates show up immediately, cache as fallback.
-const CACHE = 'slidetag-v11';
+const CACHE = 'slidetag-v12';
 const SHELL = [
   './', 'index.html', 'styles.css', 'v2.css', 'icon.svg', 'manifest.webmanifest',
   'src/app.js', 'src/session.js', 'src/tag.js', 'src/protocol.js', 'src/image.js', 'src/draw.js',

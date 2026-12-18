@@ -32,7 +32,7 @@ const PATHS = {
   tags: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="11" r="4"/><circle cx="7.5" cy="17" r="0.9"/>',
 };
 export function icon(name, { size = 22, fill = false, extra = '' } = {}) {
-  const paint = fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const paint = fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" ${paint} aria-hidden="true" ${extra}>${PATHS[name]}</svg>`;
 }
 
