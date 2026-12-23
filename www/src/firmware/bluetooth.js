@@ -1,6 +1,7 @@
 import { COMPANY_IDS, parseAdvert } from '../protocol.js';
 import { webTransport } from '../transport/web.js';
 import { SlideTag } from '../tag.js';
+import { matchVersion } from './version-filter.js';
 import { controlChannel } from './dfu.js';
 
 const native = globalThis.Capacitor?.isNativePlatform?.();
@@ -16,7 +17,11 @@ function radio() {
   return navigator.bluetooth;
 }
 
-export async function readVersion() {
+export function canReadAdvert() {
+  return native || !!globalThis.BluetoothDevice?.prototype.watchAdvertisements;
+}
+
+export async function readVersion(candidate) {
   if (native) {
     const { nativeTransport } = await import('../transport/native.js');
     const device = await (await client()).requestDevice({ namePrefix: 'MS01' });
@@ -35,9 +40,7 @@ export async function readVersion() {
     }
   }
   const bt = radio();
-  if (!globalThis.BluetoothDevice?.prototype.watchAdvertisements) {
-    throw new Error('This browser cannot read advertisements. Enter the verified version manually.');
-  }
+  if (candidate) return matchVersion(bt, candidate);
   const device = await bt.requestDevice({ filters: [{ name: 'MS01' }], optionalManufacturerData: COMPANY_IDS });
   const controller = new AbortController();
   const { signal } = controller;

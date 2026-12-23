@@ -4,7 +4,7 @@ Open **Your tags → Firmware updates**. No provider, firmware archive or manufa
 
 ## Check a release
 
-1. Wake the display with the rear button. Use **Read tag** for MS01 or enter its verified installed version. A saved version is a hint from the last scan. Web Bluetooth advertisement support varies. The tracker’s Device Information service reports a separate software revision.
+1. Wake the display with the rear button. Use **Read tag** for MS01 or enter its verified installed version. A saved version is a hint from the last scan. If Chrome cannot read advertisements directly, use **Check tag** with a possible version and select your isolated MS01. The [chooser filter](https://developer.chrome.com/docs/capabilities/bluetooth#manufacturer-data-filter) matches the packed version bytes before selection. A blank list or cancellation proves nothing. Wake the display and try again. The provider version is only a candidate until matched. The tracker’s Device Information service reports a separate software revision.
 2. Paste the complete HTTPS metadata URL. The provider is contacted only on **Check for updates**. The address is saved locally only if requested. Avoid saving URLs with embedded tokens. Forgetting an address clears the saved preference.
 3. Studio compares the three numeric version fields. A blank installed version still allows a release lookup. Equal, older and paused releases cannot be installed. After a link expires, check again.
 4. Read the [preservation checklist](preservation.md). Keep an independent copy of your photos, settings and original release information. Keep the original ZIP if available. There is no verified key export or downgrade path.

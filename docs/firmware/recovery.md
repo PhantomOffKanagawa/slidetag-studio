@@ -65,3 +65,15 @@ These diagnostics suggest erase and persistent metadata operations. They do not 
 - For future resume diagnostics, compare each reported offset with its component length and compute CRC-32 over exactly the corresponding prefix. For example, a data offset of 2000 covers BIN bytes 0 through 1999. A mismatch, changed archive, conflicting component state, unverifiable target, or offset outside the file blocks resume. Even a match is only a candidate for recovery. At an exact boundary the write may already have been executed.
 - Keep automatic resume and rollback disabled until validated on spare hardware with an independent restoration path. First simulate wrong package, partial command, partial data, stale CRC, duplicate replies, disconnect before and after every command, lost final acknowledgement, and changed device address. Require zero writes after uncertain failure.
 - Only then test controlled link loss on an expendable tag, one phase at a time, beginning before CREATE. Record both SELECT replies on reconnect and the subsequent advertised version. Separate link-loss, reboot and power-loss experiments. Require documented restoration of stock firmware and normal display and tracking behavior before testing custom images. A saved ZIP and a successful normal upgrade do not meet this condition.
+
+## What the simulator proves
+
+[Sound lab](custom-firmware.md#sound-lab-prototype) tests interruption of a separate sound record in software. The stock updater uses a different protocol and storage layout. No evidence from this test establishes application rollback, key preservation, or bootloader survival on retail hardware.
+
+The lowest-risk hardware check starts with the isolated unlinked display and a known version. Observe the restart, confirm the expected DFU identity, query both SELECT results, then disconnect before CREATE or any packet write. Record whether MS01 advertises the same version again and whether its normal service reconnects. Distinguish spontaneous startup from a manual wake. Even a successful result only demonstrates exit before transfer.
+
+### Observed on one 1.0.30 display
+
+With an unbound status reply and the display identity checked, one restart was acknowledged. The known EH-TEST-FF appeared about 1.6 seconds later. Two local observers queried the same bootloader in succession before disconnecting. Command and data SELECT each reported maximum 268435456, zero offset and zero CRC on both connections. No CREATE, packet data, EXECUTE, reset or erase was sent to DFU.
+
+MS01 advertised 1.0.30 under a changed address about 5.1 seconds after the final disconnect. The normal GATT name read returned MS01 about 1.1 seconds later. This demonstrates a repeated preflight and return to the display on that unit. These timings are observations from one run. Recovery after a partial image write or loss of power remains untested.

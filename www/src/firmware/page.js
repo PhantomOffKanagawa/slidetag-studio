@@ -1,6 +1,6 @@
 import { devices, labelOf, load, save } from '../store.js';
 import { checkProvider, compareVersions, downloadRelease } from './provider.js';
-import { connectDfu, readVersion, restart } from './bluetooth.js';
+import { canReadAdvert, connectDfu, readVersion, restart } from './bluetooth.js';
 import { install, preflight } from './dfu.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,8 +38,20 @@ function message(value, error = false) {
 }
 
 function refresh() {
-  for (const id of ['current', 'read', 'provider', 'remember', 'forget', 'check', 'download', 'ready', 'probe']) {
-    $(id).disabled = busy || (attempted && !['read', 'probe'].includes(id)) || !!link;
+  for (const id of [
+    'current',
+    'match',
+    'candidate',
+    'read',
+    'provider',
+    'remember',
+    'forget',
+    'check',
+    'download',
+    'ready',
+    'probe',
+  ]) {
+    $(id).disabled = busy || (attempted && !['read', 'probe', 'match', 'candidate'].includes(id)) || !!link;
   }
   $('check').disabled ||= !provider();
   $('connect').disabled = busy || attempted || !!link || !$('ready').checked;
@@ -124,16 +136,36 @@ function action(id, task) {
   };
 }
 
-action('read', async () => {
-  message('Looking for the display firmware version…');
-  const scan = await readVersion();
+const automaticRead = canReadAdvert();
+show('read', automaticRead);
+show('versionFilter', !automaticRead);
+$('candidate').value = saved?.firmware || '1.0.30';
+action('read', () => detect());
+action('match', () => detect($('candidate').value.trim()));
+
+async function detect(candidate) {
+  if (candidate === '') throw new Error('Enter a version to check.');
+  message(candidate ? 'Select MS01 advertising ' + candidate + '.' : 'Looking for the display firmware version…');
+  scannedId = null;
+  $('current').value = '';
+  text('saved', 'Waiting for a verified version.');
+  if (!attempted) compare();
+  let scan;
+  try {
+    scan = await readVersion(candidate);
+  } catch (e) {
+    if (!globalThis.Capacitor?.isNativePlatform?.()) show('versionFilter', true);
+    if (candidate && e.name === 'NotFoundError')
+      throw new Error('No matching tag selected. The installed version has not been verified.');
+    throw e;
+  }
   scannedId = scan.id;
   $('current').value = scan.version;
   if (devices.list.some((d) => d.id === scan.id)) devices.upsert({ id: scan.id, firmware: scan.version });
   text('saved', 'Read from MS01 · verify this is your intended tag.');
   if (attempted) {
     message(
-      scan.version === release.version
+      compareVersions(scan.version, release.version) === 0
         ? 'The display advertises the expected version ' + scan.version + '.'
         : 'The display advertises ' +
             scan.version +
@@ -145,7 +177,7 @@ action('read', async () => {
   }
   compare();
   message('Tag advertised ' + current() + '.');
-});
+}
 
 action('check', async () => {
   resetProvider();
@@ -156,6 +188,7 @@ action('check', async () => {
     show('forget', true);
   }
   text('latest', release.version);
+  if (!scannedId) $('candidate').value = release.version;
   text('notes', release.notes);
   text('policy', release.enabled ? '' : 'This provider has paused installation.');
   show('package', release.enabled);
@@ -255,6 +288,7 @@ action('start', async () => {
   if (!bundle || !link || !release.enabled || compareVersions(release.version, current()) <= 0) return;
   const selected = link;
   installing = attempted = true;
+  $('candidate').value = release.version;
   refresh();
   window.addEventListener('beforeunload', warn);
   show('progress', true);

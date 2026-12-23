@@ -120,12 +120,28 @@
             <button id="read" class="v2-tonal">Read tag</button>
           </div>
           <p class="v2-note">
-            Wake MS01 with the rear button. If your browser cannot read advertisements, enter the verified version
-            yourself.
+            Wake MS01 with the rear button. Only enter an installed version you have verified independently.
           </p>
+          <div id="versionFilter" hidden>
+            <label for="candidate">Check a specific version</label>
+            <div class="row">
+              <input id="candidate" class="v2-input" list="choices" maxlength="9" autocomplete="off" />
+              <datalist id="choices">
+                <option value="1.0.30"></option>
+                <option value="1.0.29"></option>
+                <option value="1.0.27"></option>
+              </datalist>
+              <button class="v2-tonal" id="match">Check tag</button>
+            </div>
+            <p class="v2-note">
+              Choose a version, then select MS01. Chrome filters by the advertised version. If nothing appears,
+              wake the tag or try a different version. An empty list is inconclusive.
+            </p>
+          </div>
           <label for="provider">Update provider URL</label>
           <input
-            id="provider" disabled
+            id="provider"
+            disabled
             class="v2-input"
             type="url"
             autocomplete="off"

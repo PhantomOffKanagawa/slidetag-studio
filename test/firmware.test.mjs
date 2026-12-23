@@ -4,6 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { compareVersions, parseRelease, verifyPackage } from '../www/src/firmware/provider.js';
 import { controlChannel, crc32, install, preflight } from '../www/src/firmware/dfu.js';
+import { matchVersion, versionFilters } from '../www/src/firmware/version-filter.js';
 import { SlideTag } from '../www/src/tag.js';
 
 const url = 'https://updates.example/releases/latest';
@@ -232,4 +233,30 @@ test('a disconnect interrupts a pending packet and blocks later writes', async (
   await assert.rejects(packet, /Disconnected/);
   await assert.rejects(channel.send(Uint8Array.of(2)), /closed/);
   assert.equal(calls, 1);
+});
+
+test('version chooser masks hardware but requires the selected revision', async () => {
+  const data = Buffer.from('fd21101e00a64d060101ffff', 'hex');
+  function matches(version) {
+    return versionFilters(version).some(
+      ({ manufacturerData: [{ companyIdentifier, dataPrefix, mask }] }) =>
+        companyIdentifier === 0x5258 && dataPrefix.every((v, i) => (data[i] & mask[i]) === v),
+    );
+  }
+  assert.ok(matches('1.0.30'));
+  assert.ok(!matches('1.0.29'));
+  assert.ok(!matches('1.1.30'));
+  assert.throws(() => versionFilters('1.0.256'));
+  await assert.rejects(matchVersion({ requestDevice: async () => ({ name: 'other' }) }, '1.0.30'));
+  await assert.rejects(
+    matchVersion(
+      {
+        requestDevice: async () => {
+          throw Error('cancelled');
+        },
+      },
+      '1.0.30',
+    ),
+    /cancelled/,
+  );
 });

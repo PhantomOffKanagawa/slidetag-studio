@@ -174,6 +174,7 @@ export function initTags(root) {
         </div>
         <div style="padding:12px 16px 0">
           <button class="v2-ghost" type="button" data-r="firmware" style="width:100%" ${tag.busy ? 'disabled' : ''}>Firmware updates</button>
+          <button class="v2-ghost" type="button" data-r="sounds" style="width:100%" ${tag.busy ? 'disabled' : ''}>Sound lab · simulator</button>
         </div>
         ${detail}
         ${tools}
@@ -181,10 +182,10 @@ export function initTags(root) {
       ${sheet}`;
 
     const q = (name) => root.querySelector(`[data-r="${name}"]`);
-    q('firmware').onclick = async () => {
+    for (const page of ['firmware', 'sounds']) q(page).onclick = async () => {
       if (tag.busy) return;
       await tag.disconnect();
-      location.assign('firmware.html');
+      location.assign(page + '.html');
     };
     for (const node of root.querySelectorAll('[data-pick]')) {
       node.onclick = async () => {
