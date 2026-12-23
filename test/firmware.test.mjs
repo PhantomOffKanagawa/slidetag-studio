@@ -282,7 +282,27 @@ test('diagnostics require the original archive and validate partial counters loc
   assert.ok(!JSON.stringify(a).includes('https'));
   const command = [4096, 24, crc32(files.init)];
   const partial = [4096, 20, crc32(files.image.slice(0, 20))];
-  assert.match(await compareArchive(a, zip, [command, partial]), /prefix CRC matches/);
+  assert.match(await compareArchive(a, zip, [command, partial]), /EXECUTE acknowledgement is missing/);
+  const sending = { ...a, phase: 'sending' };
+  assert.match(
+    await compareArchive(sending, zip, [command, partial]),
+    /Partial image object.*Offline CRC continuation matches/,
+  );
+  assert.match(
+    await compareArchive(sending, zip, [
+      [4096, 20, crc32(files.init.slice(0, 20))],
+      [4096, 0, 0],
+    ]),
+    /Partial init object.*4 bytes remain/,
+  );
+  await assert.rejects(compareArchive(sending, zip, [command, [0, 0, 0]]), /object maximum/);
+  await assert.rejects(
+    compareArchive(sending, zip, [
+      [23, 0, 0],
+      [4096, 0, 0],
+    ]),
+    /object maximum/,
+  );
   assert.match(await compareArchive(a, zip, [[4096, 0, 0], partial]), /ambiguous/);
   await assert.rejects(compareArchive(a, zip, [command, [4096, 20, 0]]), /CRC mismatch/);
   await assert.rejects(compareArchive(a, zip, [command, [4096, files.image.length + 1, 0]]), /outside/);

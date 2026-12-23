@@ -88,3 +88,27 @@ Before restart, choose **Save verified update ZIP** to retain a copy outside the
 - An incomplete recorded execution prompts for independent confirmation of normal startup and version before a new attempt. Even matching prefixes leave the execution status uncertain. The updater never resumes automatically.
 
 The fault tests in `test/interruption.test.mjs` model loss before and after dispatch for every request and packet of a small multi-object installation. They check that no further action is dispatched after an error. Additional tests exercise an image the size of 1.0.30, bad offsets, checksum mismatch, ambiguous component state and a changed ZIP. These tests describe the host. They cannot reveal the chip's erase order, whether a separate rescue loader survives, or whether it accepts the same version again.
+
+## Memory Link resume comparison
+
+Resume and automatic reconnection are separate behaviors. In the supplied 1.0.1.91 APK the constructor of `DfuServiceInitiator` in `classes3.dex` initializes `disableResume` to false and `numberOfRetries` to zero. The `T0` bridge in `classes.dex` calls neither override. The Nordic service compares the attempt counter with `EXTRA_MAX_DFU_ATTEMPTS` before restarting on that failure path. Other GATT connection retries and bounded CRC retries are separate. Do not rely on an app automatically reconnecting after a lost transfer.
+
+| Evidence | Nordic SecureDfuImpl in Memory Link | Studio |
+|---|---|---|
+| Partial command with matching prefix | Can continue the remaining DAT bytes | Checks the remaining bytes offline |
+| Partial data with matching prefix | Can continue inside the current object | Checks the remaining bytes offline and compares the recorded range |
+| Complete bytes or object boundary | Has handling for executing an object and an already-executed response | Reports ambiguous execution and sends no EXECUTE |
+| Different prefix CRC | Can reset the init stream or return to the start of a data object | Rejects the mismatch without a write |
+| Missing final acknowledgement | Service outcome depends on the failure path | Preserves the pending phase and directs a normal startup check |
+
+The offsets below are byte offsets within the respective DEX method instruction streams. In `SecureDfuImpl.sendInitPacket`, examine 0x00c2–0x019c for matching and resetting the stream. In `sendFirmware`, 0x012c–0x036a covers cumulative CRC comparison, an exact boundary and rewind. In `DfuBaseService.onHandleIntent`, locate the maximum attempts extra and comparison. These paths describe client behavior. They do not prove flash persistence or bootloader availability.
+
+With Node 22.2+ and a retained package, run the following offline check. Supply the recorded digest from the original download.
+
+```sh
+node tools/check-resume.mjs "$ZIP" 1.0.30 "$SHA256"
+```
+
+The checker validates the package, compares the incremental prefix CRC with Node's independent zlib implementation at every byte offset and classifies each offset with the observed object maximum. It runs the full archive comparison at representative offsets and models a missing execute acknowledgement. For R29 and R30 the runs covered 447,529 and 448,517 image offsets and 25 command offsets per release. No Bluetooth connection is used.
+
+Before a custom install, obtain a documented recovery entry independent of the application, an accepted stock restoration image for the exact board, and confirmation of how factory provisioning is preserved. A normal reboot and clean SELECT counters demonstrate none of these. Ask the manufacturer whether the same firmware revision is accepted, whether entry works with an invalid application, and whether a service tool can restore provisioning. If a spare is available, verify stock restoration and re-enrollment there before considering a modified image.

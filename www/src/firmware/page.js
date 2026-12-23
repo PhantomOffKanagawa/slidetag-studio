@@ -261,6 +261,7 @@ $('localZip').onchange = async () => {
   const file = $('localZip').files[0];
   if (!file) return;
   const states = diagnosticState;
+  text('evidence', 'Checking archive locally…');
   let result;
   try {
     if (file.size > 2097152) throw Error('Archive too large.');
@@ -268,7 +269,7 @@ $('localZip').onchange = async () => {
   } catch (e) {
     result = e.message;
   }
-  if (states === diagnosticState) text('evidence', result);
+  if (states === diagnosticState && $('localZip').files[0] === file) text('evidence', result);
 };
 action('archive', async () => {
   if (!bundle) return;
