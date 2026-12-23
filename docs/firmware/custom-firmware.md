@@ -42,7 +42,7 @@ For example, the first triple after `0x0250` is `(1200, 90, 20)`. Frequency in H
 
 ## Sound lab prototype
 
-Open **Your tags → Sound lab** or `sounds.html`. Try the built-in three notes or select a short audio file. Play the source, compare the square-wave preview and export the notes as JSON. The analyzer takes the first four seconds of channel one and estimates a dominant pitch every 32 ms. Chords, drums and echoes can produce unexpected pitches. The original audio never goes into the simulated device.
+Open **Your tags → Sound lab** or `sounds.html`. Try the built-in three notes or select a short audio file. Play the source, compare the square-wave preview and export the notes as JSON. The analyzer takes the first 16 seconds of mixed audio and estimates a dominant pitch every 32 ms. Dense scores use 64 or 128 ms groups to fit the event budget. A preset can supply a timed score in its option’s `data-events` attribute to avoid transcribing echoes. Chords, drums and echoes can produce unexpected pitches. The original audio never goes into the simulated device.
 
 Save one clip, choose another and press **Interrupt before commit**. Reload the page and use **Play saved sound**. The previous clip should play. Now save the replacement normally. The browser stores two simulated records in local storage and never opens Bluetooth from Sound lab.
 
@@ -50,7 +50,7 @@ Save one clip, choose another and press **Interrupt before commit**. Reload the 
 
 [The C implementation](../../firmware/sound/tone.c) builds for WebAssembly and a generic Cortex-M4. This is a component for a future firmware project. It has no vector table, board drivers, tracker integration or retail update container. Never submit either build to a device updater.
 
-* The exported `tone-v1` JSON has an `events` array of [frequency in Hz, duration in ms] pairs. The binary score uses two little-endian uint16 values per event. Bounds are 200–4000 Hz or zero for silence, 10–1000 ms, up to 128 events and 4000 ms total. At least one event must be audible.
+* The exported `tone-v1` JSON has an `events` array of [frequency in Hz, duration in ms] pairs. The binary score uses two little-endian uint16 values per event. Bounds are 200–4000 Hz or zero for silence, 10–1000 ms, up to 128 events and 16000 ms total. At least one event must be audible.
 * Each 544-byte slot has a 12-byte header (STN1, generation and byte count), score and erased padding through byte 535, CRC32 over those 536 bytes, then a four-byte SOK! commit marker. Both integers in the header and the CRC are little-endian uint32. CRC detects corruption and provides no sender authentication.
 * Stage the full replacement in RAM. Only erase the inactive slot. Write and read back the body including CRC, then commit last. On boot validate both records and choose the newest valid generation. With neither valid, the application must supply its built-in safe default. The caller schedules the events returned by `event_at` on a timer and stops at zero.
 * The model assumes independently erasable slots and an intact active slot. A board implementation needs a verified storage map, erase and program units, brownout behavior and endurance limits. Keep the commit marker in its own programming unit, adapting the layout as required.

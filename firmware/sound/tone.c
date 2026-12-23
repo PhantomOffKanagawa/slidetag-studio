@@ -35,7 +35,7 @@ int score_valid(const uint8_t *data, unsigned len) {
         if (hz) audible=1;
         duration+=ms;
     }
-    return audible && duration<=4000;
+    return audible && duration<=16000;
 }
 
 static int valid(const uint8_t *s) {

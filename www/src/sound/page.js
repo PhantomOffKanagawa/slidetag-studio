@@ -1,5 +1,5 @@
 import { createStore } from './store.js';
-import { convert } from './convert.js';
+import { convert, mixChannels } from './convert.js';
 
 const $ = (id) => document.getElementById(id);
 const key = 'sound-sim-v1';
@@ -47,7 +47,7 @@ function play(notes) {
   }
   osc.stop(t);
 }
-async function load(source) {
+async function load(source, preset) {
   $('file').disabled = $('preset').disabled = true;
   osc?.stop();
   $('original').pause();
@@ -59,10 +59,11 @@ async function load(source) {
     const blob = await source;
     if (blob.size > 4 * 1024 * 1024) throw Error('Choose a clip under 4 MB.');
     const buffer = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer());
-    score = convert(buffer.getChannelData(0), buffer.sampleRate);
+    const events = preset ? JSON.parse(preset) : convert(mixChannels(buffer), buffer.sampleRate);
+    score = events;
     $('original').src = url = URL.createObjectURL(blob);
     $('original').hidden = false;
-    show('Ready to preview.');
+    show(buffer.duration > 16 ? 'Buzzer preview uses the first 16 seconds.' : 'Ready to preview.');
   } catch (e) {
     show(e.message);
   } finally {
@@ -80,7 +81,10 @@ $('preset').onchange = () => {
   const path = $('preset').value;
   if (path) {
     $('file').value = '';
-    load(fetch(path, { cache: 'no-store' }).then((r) => r.blob()));
+    load(
+      fetch(path, { cache: 'no-store' }).then((r) => r.blob()),
+      $('preset').selectedOptions[0].dataset.events,
+    );
   }
 };
 $('original').onplay = () => osc?.stop();

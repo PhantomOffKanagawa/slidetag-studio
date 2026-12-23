@@ -30,7 +30,7 @@ export async function createStore(binary, snapshot) {
       pair.forEach((n, j) => view.setUint16(4 * i + 2 * j, n, true));
     });
     const dest = core.stage_score(a, b, data, notes.length * 4, out);
-    if (dest < 0) throw Error('Use up to four seconds of audible tones between 200 and 4000 Hz.');
+    if (dest < 0) throw Error('Use up to 16 seconds of audible tones between 200 and 4000 Hz.');
     const target = slots.subarray(dest * SLOT, (dest + 1) * SLOT);
     target.fill(255);
     const record = new Uint8Array(core.memory.buffer, out, SLOT);
