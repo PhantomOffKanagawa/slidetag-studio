@@ -9,7 +9,7 @@ zigcc() {
         -Oz -Wall -Wextra -Werror -ffreestanding -nostdlib \
         prototype.c ../sound/tone.c "$@"
 }
-zigcc -target thumb-freestanding-eabi -mcpu=cortex_m4 -g -Wl,-T,synthetic.ld \
+zigcc r30_ring.c -target thumb-freestanding-eabi -mcpu=cortex_m4 -g -Wl,-T,synthetic.ld \
     -Wl,-e,reset_handler -Wl,--no-gc-sections -o "$out/prototype.elf"
 zigcc -target wasm32-freestanding -Wl,--no-entry -Wl,--export-memory \
     -Wl,--export=boot -Wl,--export=request_ptr -Wl,--export=response_ptr \

@@ -6,7 +6,7 @@ from pathlib import Path
 from struct import pack, iter_unpack
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_PROT_READ, UC_PROT_EXEC
 from unicorn.arm_const import (
-    UC_CPU_ARM_CORTEX_M4, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+    UC_CPU_ARM_CORTEX_M4, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
     UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP,
 )
 
@@ -36,14 +36,15 @@ def tones(events):
     return [tuple(t) for t in result]
 
 
-def run(image, requested=None):
+# Begin at the stock call instructions. For the variable Fast Pair branch
+# the upstream platform has already supplied volume, duration and callback.
+ROUTES = {1: 0x4908c, 2: 0x3247a, 3: 0x48d8c, 4: 0x33624}
+
+
+def run(image, unit, route, owner=0, damage=False):
     if hashlib.sha256(image).hexdigest() != R30:
         raise ValueError('This harness supports the exact R30 reference BIN only.')
-    # Synthetic nonvolatile storage. The loaded application stays read-only.
     record = image[0x320:0x3e4]
-    if requested is not None:
-        data = b''.join(pack('<HHH', *t) for t in tones(requested))
-        record = (record[:2] + bytes([len(data)]) + record[3:4] + data).ljust(196, b'\xff')
     cpu = Uc(UC_ARCH_ARM, UC_MODE_MCLASS | UC_MODE_THUMB)
     cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
     size = (len(image)+4095) & ~4095
@@ -52,7 +53,24 @@ def run(image, requested=None):
     cpu.mem_protect(BASE, size, UC_PROT_READ | UC_PROT_EXEC)
     cpu.mem_map(RAM, 0x14000)
     cpu.reg_write(UC_ARM_REG_SP, RAM+0x13000)
-    cpu.reg_write(UC_ARM_REG_R0, 30)
+    # Load the compiled adapter and a snapshot of the controller's immutable
+    # score slots outside the retail address space. The adapter and retail
+    # routine now execute together. Python never builds the substituted score.
+    base = 0x10000
+    cpu.mem_map(base, 65536)
+    cpu.mem_write(base, bytes(unit.cpu.mem_read(base, 65536)))
+    cpu.mem_protect(base, 65536, UC_PROT_READ | UC_PROT_EXEC)
+    slots = unit.addr['slots']
+    cpu.mem_map(slots, 4096)
+    snapshot = unit.cpu.mem_read(slots, 1088)
+    if damage:
+        for start in (0, 544):
+            snapshot[start+12] ^= 1
+    cpu.mem_write(slots, bytes(snapshot))
+    cpu.mem_protect(slots, 4096, UC_PROT_READ)
+    ctx = RAM+0x10000
+    cpu.mem_write(ctx, pack('<IIII', route, owner, slots, slots+544))
+    cpu.reg_write(UC_ARM_REG_R0, 1)
     cpu.reg_write(UC_ARM_REG_R1, 12000)
     cpu.reg_write(UC_ARM_REG_R2, 0)
     heap = RAM+0x8000
@@ -71,8 +89,10 @@ def run(image, requested=None):
             if arg != 0x88 or machine.reg_read(UC_ARM_REG_R2) != len(record):
                 raise ValueError('Wrong sound group or size')
             machine.mem_write(machine.reg_read(UC_ARM_REG_R1), record)
-            machine.reg_write(UC_ARM_REG_R0, 1)
             seen.append('read')
+            machine.reg_write(UC_ARM_REG_R3, ctx)
+            machine.reg_write(UC_ARM_REG_PC, unit.addr['r30_after_read'] | 1)
+            return
         elif off == 0x24c3c:  # capture the actual arguments before hardware playback
             count = machine.reg_read(UC_ARM_REG_R1)
             if count > 32 or seen != ['read']:
@@ -84,9 +104,9 @@ def run(image, requested=None):
             machine.reg_write(UC_ARM_REG_R0, 0)
         machine.reg_write(UC_ARM_REG_PC, machine.reg_read(UC_ARM_REG_LR))
 
-    for addr in (0x36b5a, 0x255b0, 0x4426, 0x2cf0c, 0x6b68, 0x24d58, 0x24c3c):
+    for addr in (0xd130, 0x38c6, 0x34644, 0x2aab8, 0x36b5a, 0x255b0, 0x4426, 0x2cf0c, 0x6b68, 0x24d58, 0x24c3c):
         cpu.hook_add(UC_HOOK_CODE, external, begin=BASE+addr, end=BASE+addr)
-    cpu.emu_start(BASE+0x25c79, BASE+len(image), count=100000)
+    cpu.emu_start((BASE+ROUTES[route]) | 1, BASE+len(image), count=1000000)
     if len(seen) != 2:
         raise RuntimeError('Did not reach the playback interface.')
     return seen[1]
@@ -107,15 +127,25 @@ if __name__ == '__main__':
         for source in (1, 2):
             playback = unit.play(bytes([9, source]))
             assert playback == [tuple(event) for event in events]
-            assert run(image, playback) == expected
+            assert run(image, unit, source, owner=1) == expected
+            assert run(image, unit, source, owner=0) == original
+            assert run(image, unit, source, owner=2) == original
+            assert run(image, unit, source, owner=1, damage=True) == original
+        for other in (3, 4):
+            assert run(image, unit, other, owner=1) == original
         assert unit.play(bytes([9, 0])) == [(3800,300), (0,30), (3800,300), (0,30), (3800,300)]
-        assert run(image) == original
         return expected
 
     original = [(3800, 300, 30), (3800, 300, 30), (3800, 300, 1040)]
-    assert run(image) == original
+    for source in ROUTES:
+        assert run(image, unit, source, owner=1) == original
     for events in ([[523, 80], [0, 25], [784, 85]], [[880, 500]]*32):
         exercise(events)
+    for unsupported in ([[440, 20]]*33, [[0, 20], [440, 20]]):
+        unit.stage(b''.join(pack('<HH', *event) for event in unsupported))
+        unit.frame(bytes([4]))
+        unit.reset()
+        assert run(image, unit, 1, owner=1) == original
     for events in ([[440, 20]]*33, [[0, 20]], [[440, 1000]]*17):
         try:
             tones(events)

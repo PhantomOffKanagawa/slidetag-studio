@@ -67,4 +67,21 @@ For the call paths, disassemble R30 as little-endian Arm Thumb, using the offset
 
 ## Executed audio path on R30
 
-The [offline integration test](../../firmware/prototype/README.md#check-the-retail-locator-audio-routine-offline) starts the supplied application at the locator loader, supplies an in-memory record and stops at the player call. Heap allocation, record retrieval, deallocation and peripheral setup are simulated. The loader’s length check, copy, conversion and player argument calculation execute as compiled. The stock record produced three 3800 Hz entries with on-times of 300 and gaps of 30, 30 and 1040. A synthetic 32-note record fit the 192-byte limit. All 13 private test melodies produced the expected player arguments for both modeled owner requests. This demonstrates format compatibility up to the playback boundary. Whether a real device can distinguish the requests, install a custom image or store a score independently of other alerts remains open.
+The [offline integration test](../../firmware/prototype/README.md#check-the-retail-locator-audio-routine-offline) starts the supplied application at each of four audio call sites, supplies an in-memory record and stops at the player call. Heap allocation, record retrieval, deallocation and peripheral setup are simulated. The loader’s length check, copy, conversion and player argument calculation execute as compiled. The stock record produced three 3800 Hz entries with on-times of 300 and gaps of 30, 30 and 1040. A synthetic 32-note record fit the 192-byte limit. All 13 private test melodies produced the expected player arguments for both modeled owner requests. This demonstrates format compatibility up to the playback boundary. Whether a real device can distinguish the requests, install a custom image or store a score independently of other alerts remains open.
+
+## Ring request routing
+
+These are decompressed R30 file offsets. They identify audio paths, without establishing who requested a ring.
+
+| Call site | Evidence | Prototype behavior |
+|---|---|---|
+| `0x4908c` | Fast Pair call with a requested volume, duration in 100 ms units and a completion callback | Allow only with separate trusted owner confirmation |
+| `0x48d94` | Fast Pair call with fixed 12,000 ms duration and no callback | Always preserve stock |
+| `0x3247a` | Find My branch into `0x336cc`, logged as sound start | Allow only with separate trusted owner confirmation |
+| `0x33624` | Find My branch into `0x3364c`, logged as sound start while separated | Always preserve stock |
+
+The two Fast Pair calls converge at `0x3548c`. Both Find My branches can reach `0x29bc4`. On the paths tested, these ultimately reach the same group lookup. Patching the packaged default would affect multiple routes. The emulated [adapter](../../firmware/prototype/r30_ring.c) instead operates on a per-request copy. No global owner flag or persistent edit to group 0x88 is used.
+
+The test harness injects a classification for each invocation and stubs hardware-dependent functions. It does not establish that the variable-duration path is exclusive to owner requests. Google [documents ringing during unwanted tracking protection](https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn). A real port must retain the stock behavior whenever classification is uncertain and preserve the original stop, timing, volume, thermal and battery handling.
+
+A hardware port remains unverified. The chip identification is tentative. [OnMicro’s OM6626 developer resource list](https://bbs.onmicro.com.cn/OM6626/381.html) describes an SDK request through sales or engineering contacts under NDA. Even with that SDK, the retail tracking callbacks, storage layout, update tooling and recovery process still need board-specific confirmation.
