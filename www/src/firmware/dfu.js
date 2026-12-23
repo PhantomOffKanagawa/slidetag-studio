@@ -21,7 +21,8 @@ export function controlChannel(write, send, onDisconnect) {
     onDisconnect();
   }
   function receive(view) {
-    if (!pending?.op || view.byteLength < 3 || view.getUint8(0) !== 0x60 || view.getUint8(1) !== pending.op) return;
+    if (!pending?.op || view.byteLength < 3 || view.getUint8(0) !== 0x60 || view.getUint8(1) !== pending.op)
+      return;
     const { op, finish } = pending;
     const code = view.getUint8(2);
     if (code !== 1) {
@@ -70,7 +71,7 @@ export function controlChannel(write, send, onDisconnect) {
 }
 
 // SELECT only. Do not create, execute, change receipt settings or send packets.
-export async function preflight({ command }, initLength, report, imageLength) {
+export async function preflight({ command }, initLength, report, imageLength, states = []) {
   const problems = [];
   for (const [type, label] of [
     [1, 'Command'],
@@ -82,6 +83,7 @@ export async function preflight({ command }, initLength, report, imageLength) {
     } catch (e) {
       throw Error(label + ' SELECT (06 0' + type + '): ' + e.message);
     }
+    states.push(result);
     const [max, offset, crc] = result;
     report(
       label + ' · max ' + max + ' bytes · offset ' + offset + ' · CRC 0x' + crc.toString(16).padStart(8, '0'),
@@ -99,12 +101,14 @@ export async function preflight({ command }, initLength, report, imageLength) {
   if (problems.length) throw Error(problems.join(' '));
 }
 
-export async function install({ command, send }, init, image, progress, delay = wait) {
+export async function install({ command, send }, init, image, progress, delay = wait, record = () => {}) {
+  await preflight({ command }, init.length, () => {}, image.length);
   await command(2, 0, 0); // Disable packet receipt notifications
   for (const [type, bytes] of [
     [1, init],
     [2, image],
   ]) {
+    const component = type === 1 ? 'init' : 'image';
     const [max, offset, checksum] = await command(6, type);
     if (!max || max > 0x7fffffff || (type === 1 && max < bytes.length)) throw Error('Incompatible object size.');
     if (offset || checksum)
@@ -112,17 +116,22 @@ export async function install({ command, send }, init, image, progress, delay = 
     let crc = 0;
     for (let start = 0; start < bytes.length; start += max) {
       const end = Math.min(start + max, bytes.length);
+      record('creating', component, { start, end });
       await command(1, type, ...le(end - start));
+      record('sending', component, {});
       if (type === 2) await delay(400);
       for (let pos = start; pos < end; pos += 20) {
         const next = Math.min(pos + 20, end);
         await send(bytes.subarray(pos, next));
+        if (next === end || (next - start) % 2000 === 0) record('sending', component, { submitted: next });
         if (type === 2 && (next === end || (next - start) % 2000 === 0)) progress(next, bytes.length, false);
       }
       crc = crc32(bytes.subarray(start, end), crc);
       const [received, actual] = await command(3);
       if (received !== end || actual !== crc) throw Error('Offset or CRC mismatch at byte ' + end + '.');
+      record('execute pending', component, { verified: end });
       await command(4);
+      record('execute acknowledged', component, { executed: end });
       if (type === 2) progress(end, bytes.length, true);
     }
   }

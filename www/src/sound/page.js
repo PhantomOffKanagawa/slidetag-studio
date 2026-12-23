@@ -1,4 +1,4 @@
-import { createStore } from './store.js';
+import { createPrototype } from './prototype.js';
 import { convert, mixChannels } from './convert.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +11,7 @@ let score = [
 ];
 function show(message) {
   $('status').textContent = message;
-  $('saved').disabled = !store?.read().length;
+  $('saved').disabled = !$('source').value || !store;
   $('export').disabled = $('play').disabled = !score.length;
   $('save').disabled = $('cut').disabled = !store || !score.length;
   $('plot').replaceChildren(
@@ -99,17 +99,18 @@ $('export').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 };
 $('play').onclick = () => play(score);
-$('saved').onclick = () => play(store.read());
+$('saved').onclick = () => play(store.ring(Number($('source').value)));
+$('stop').onclick = () => osc?.stop();
 function save(interrupt) {
   try {
-    store.save(score, interrupt ? 540 : undefined);
+    store.save(score, interrupt);
     localStorage.setItem(key, JSON.stringify(store.snapshot()));
     show(
       interrupt
         ? store.read().length
           ? 'Interrupted. Previous sound retained.'
           : 'Interrupted. No saved sound.'
-        : 'Saved in this browser.',
+        : 'Saved in this browser. Readback and playback verified.',
     );
   } catch (e) {
     show(e.message);
@@ -119,8 +120,8 @@ $('cut').onclick = () => save(true);
 $('save').onclick = () => save(false);
 show('Loading simulator…');
 try {
-  store = await createStore(
-    await (await fetch('src/sound/tone.wasm')).arrayBuffer(),
+  store = await createPrototype(
+    await (await fetch('src/sound/prototype.wasm')).arrayBuffer(),
     JSON.parse(localStorage.getItem(key)),
   );
   show(store.read().length ? 'Saved sound loaded.' : 'No sound saved yet.');

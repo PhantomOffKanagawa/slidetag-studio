@@ -1,8 +1,8 @@
 // Offline shell: network first so updates show up immediately, cache as fallback.
-const CACHE = 'slidetag-v15';
+const CACHE = 'slidetag-v18';
 const SHELL = [
-  'sounds.html', 'src/sound/store.js', 'src/sound/convert.js', 'src/sound/page.js', 'src/sound/tone.wasm',
-  'firmware.html', 'src/firmware/version-filter.js', 'src/firmware/page.js', 'src/firmware/provider.js', 'src/firmware/bluetooth.js', 'src/firmware/dfu.js',
+  'sounds.html', 'src/sound/prototype.js', 'src/sound/prototype.wasm', 'src/sound/convert.js', 'src/sound/page.js',
+  'firmware.html', 'src/firmware/recovery.js', 'src/firmware/version-filter.js', 'src/firmware/page.js', 'src/firmware/provider.js', 'src/firmware/bluetooth.js', 'src/firmware/dfu.js',
   './', 'index.html', 'styles.css', 'v2.css', 'icon.svg', 'manifest.webmanifest',
   'src/app.js', 'src/session.js', 'src/tag.js', 'src/protocol.js', 'src/image.js', 'src/draw.js',
   'src/store.js', 'src/ui.js', 'src/errors.js', 'src/transport/web.js', 'src/shared.js', 'src/v2/kit.js', 'src/v2/home.js', 'src/v2/photo.js', 'src/v2/album.js',

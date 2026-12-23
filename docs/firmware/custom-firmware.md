@@ -69,4 +69,17 @@ The browser test module runs the compiled WASM against all 545 byte boundaries o
 
 ### Before hardware
 
-A future owner-authorized sound service could accept a length-bounded score into RAM, confirm all bytes, request a commit and report the resulting generation and checksum. Reconnect and read back the generation before retrying. Only allow changing a user chime, with mandatory safety alerts independent of that storage. No such service has been confirmed on the retail tag. Test on a supported development board with a known recovery path before considering an install. A data-only change would then avoid further firmware installs.
+A future owner-authorized sound service could accept a length-bounded score into RAM, confirm all bytes, request a commit and report the resulting generation and checksum. Reconnect and read back the generation before retrying. Only allow changing the owner-requested locator ring, with mandatory safety alerts independent of that storage. No such service has been confirmed on the retail tag. Test on a supported development board with a known recovery path before considering an install. A data-only change would then avoid further firmware installs.
+
+### Controller integration
+
+Sound Lab now runs the [controller](../../firmware/prototype/README.md) compiled to WebAssembly. The browser stages 16-byte chunks, compares every byte read back, asks the controller to commit, performs a simulated boot and checks the timed output against the requested score. The interrupt control stops before commit. The lower-level tests also simulate partial programming. To rebuild the browser controller and test the Cortex-M4 target, run these commands from the project root.
+
+```sh
+firmware/prototype/build.sh /tmp/slidetag-prototype
+cp /tmp/slidetag-prototype/prototype.wasm www/src/sound/
+firmware/prototype/test.sh
+npm test
+```
+
+See the [stock firmware mapping](stock-sounds.md) and [app investigation](app-sounds.md). The same locator record serves multiple tracking paths. The prototype targets the ring requested by an owner in Find Hub or Find My. It handles one cycle and assumes the platform can distinguish an owner request. All other simulated requests use a fixed reference. This distinction is unverified in the retail callbacks. A working port must preserve the existing safety, volume, timing, stop and low-battery behavior. Google describes [ringing and unwanted tracking protection](https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn) separately. An incoming ring alone is insufficient to establish that the owner requested it.

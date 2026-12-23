@@ -1,6 +1,7 @@
 import { devices, labelOf, load, save } from '../store.js';
 import { checkProvider, compareVersions, downloadRelease } from './provider.js';
 import { canReadAdvert, connectDfu, readVersion, restart } from './bluetooth.js';
+import { journal, lastAttempt, compareArchive } from './recovery.js';
 import { install, preflight } from './dfu.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +38,16 @@ function message(value, error = false) {
   if (value && !installing) $('status').scrollIntoView({ block: 'nearest' });
 }
 
+function unresolved() {
+  return !$('prior').hidden && !$('resolved').checked;
+}
+$('resolved').onchange = refresh;
+window.addEventListener('storage', (e) => {
+  if (e.key === 'slidetag-install-v1') {
+    showAttempt();
+    refresh();
+  }
+});
 function refresh() {
   for (const id of [
     'current',
@@ -49,6 +60,7 @@ function refresh() {
     'check',
     'download',
     'ready',
+    'archive',
     'probe',
   ]) {
     $(id).disabled = busy || (attempted && !['read', 'probe', 'match', 'candidate'].includes(id)) || !!link;
@@ -58,6 +70,9 @@ function refresh() {
   $('restart').disabled = $('connect').disabled || rebooted;
   $('consent').disabled = busy || attempted || !link;
   $('start').disabled = $('consent').disabled || !$('consent').checked;
+  $('restart').disabled ||= unresolved();
+  $('connect').disabled ||= unresolved();
+  $('start').disabled ||= unresolved();
   $('back').inert = installing;
 }
 
@@ -121,7 +136,12 @@ function action(id, task) {
     busy = true;
     refresh();
     try {
-      await task();
+      if (['start', 'probe', 'restart', 'connect'].includes(id) && navigator.locks) {
+        await navigator.locks.request('slidetag-dfu', { ifAvailable: true }, async (lock) => {
+          if (!lock) throw Error('Another tab is using the updater.');
+          await task();
+        });
+      } else await task();
     } catch (e) {
       message(
         e.message === 'Failed to fetch'
@@ -201,6 +221,63 @@ action('check', async () => {
   $('release').scrollIntoView({ block: 'nearest' });
 });
 
+let diagnosticState, diagnosticAttempt;
+function showAttempt() {
+  try {
+    const a = lastAttempt();
+    if (!a) return;
+    $('resolved').checked = false;
+    show(
+      'prior',
+      a.phase !== 'prepared' && (a.image.executed !== a.image.length || a.init.executed !== a.init.length),
+    );
+    text(
+      'attempt',
+      [
+        a.started + ' · ' + a.from + ' → ' + a.version,
+        a.phase + ' ' + (a.component || ''),
+        'ZIP SHA-256 ' + a.hash,
+        ...['init', 'image'].map(
+          (k) =>
+            k +
+            ' (' +
+            a[k].length +
+            ' bytes) · submitted ' +
+            a[k].submitted +
+            ' · CRC verified ' +
+            a[k].verified +
+            ' · execute acknowledged ' +
+            a[k].executed,
+        ),
+        'Last local attempt. Check the device identity independently.',
+      ].join('\n'),
+    );
+  } catch {
+    text('attempt', 'Local history unavailable.');
+  }
+}
+showAttempt();
+$('localZip').onchange = async () => {
+  const file = $('localZip').files[0];
+  if (!file) return;
+  const states = diagnosticState;
+  let result;
+  try {
+    if (file.size > 2097152) throw Error('Archive too large.');
+    result = await compareArchive(diagnosticAttempt, new Uint8Array(await file.arrayBuffer()), states);
+  } catch (e) {
+    result = e.message;
+  }
+  if (states === diagnosticState) text('evidence', result);
+};
+action('archive', async () => {
+  if (!bundle) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bundle.zip], { type: 'application/zip' }));
+  a.download = 'T015D004-' + release.version + '.zip';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+});
 action('download', async () => {
   if (!release?.enabled || compareVersions(release.version, current()) <= 0) return;
   message('Verifying ZIP, checksum, device family and embedded version…');
@@ -245,6 +322,10 @@ function report(line) {
 
 async function inspect(only) {
   text('report', '');
+  show('localCheck', false);
+  text('evidence', '');
+  $('localZip').value = '';
+  diagnosticState = [];
   message('Select EH-TEST-FF. Checking transfer state…');
   let selected,
     gone = false;
@@ -261,7 +342,13 @@ async function inspect(only) {
         }
       }
     });
-    await preflight(selected, only ? 24 : bundle.init.length, report, only ? undefined : bundle.image.length);
+    await preflight(
+      selected,
+      only ? 24 : bundle.init.length,
+      report,
+      only ? undefined : bundle.image.length,
+      diagnosticState,
+    );
     if (gone) throw new Error('Disconnected during preflight.');
     if (only) return message('No partial state reported. No firmware sent.');
     link = selected;
@@ -271,6 +358,15 @@ async function inspect(only) {
     message('Both DFU queries passed. No firmware sent yet.');
   } finally {
     if (selected && selected !== link) await selected.close();
+    if (only && diagnosticState.length === 2) {
+      try {
+        diagnosticAttempt = lastAttempt();
+      } catch {
+        diagnosticAttempt = null;
+      }
+      show('localCheck', !!diagnosticAttempt);
+      showAttempt();
+    }
   }
 }
 
@@ -286,7 +382,12 @@ window.addEventListener('pagehide', () => {
 });
 action('start', async () => {
   if (!bundle || !link || !release.enabled || compareVersions(release.version, current()) <= 0) return;
+  let storageWarning = false;
+  const record = await journal(current(), release, bundle, localStorage, () => {
+    storageWarning = true;
+  });
   const selected = link;
+  if (!selected) throw Error('Disconnected before transfer.');
   installing = attempted = true;
   $('candidate').value = release.version;
   refresh();
@@ -302,15 +403,22 @@ action('start', async () => {
     } catch {
       /* optional */
     }
-    await install(selected, bundle.init, bundle.image, (done, total, ack) => {
-      $('progress').value = Math.min(ack ? 100 : 99, Math.floor((done * 100) / total));
-      message(
-        done.toLocaleString() +
-          ' / ' +
-          total.toLocaleString() +
-          (ack ? ' bytes acknowledged.' : ' bytes submitted. Keep the screen awake.'),
-      );
-    });
+    await install(
+      selected,
+      bundle.init,
+      bundle.image,
+      (done, total, ack) => {
+        $('progress').value = Math.min(ack ? 100 : 99, Math.floor((done * 100) / total));
+        message(
+          done.toLocaleString() +
+            ' / ' +
+            total.toLocaleString() +
+            (ack ? ' bytes acknowledged.' : ' bytes submitted. Keep the screen awake.'),
+        );
+      },
+      undefined,
+      record,
+    );
     message(
       'Transfer acknowledged. Wait for startup, then check the advertised version. Expected ' +
         release.version +
@@ -323,6 +431,8 @@ action('start', async () => {
     );
   } finally {
     window.removeEventListener('beforeunload', warn);
+    showAttempt();
+    if (storageWarning) report('Local history may be incomplete. Keep this report and the exact ZIP.');
     installing = false;
     link = null;
     await selected.close();

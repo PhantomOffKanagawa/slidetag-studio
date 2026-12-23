@@ -1,3 +1,4 @@
+import { journal, lastAttempt, compareArchive } from '../www/src/firmware/recovery.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
@@ -224,10 +225,14 @@ test('only an unbound 0x1A reply permits a restart', async () => {
 
 test('a disconnect interrupts a pending packet and blocks later writes', async () => {
   let calls = 0;
-  const channel = controlChannel(null, () => {
-    calls++;
-    return new Promise(() => {});
-  }, () => {});
+  const channel = controlChannel(
+    null,
+    () => {
+      calls++;
+      return new Promise(() => {});
+    },
+    () => {},
+  );
   const packet = channel.send(Uint8Array.of(1));
   channel.disconnect();
   await assert.rejects(packet, /Disconnected/);
@@ -259,4 +264,45 @@ test('version chooser masks hardware but requires the selected revision', async 
     ),
     /cancelled/,
   );
+});
+
+test('diagnostics require the original archive and validate partial counters locally', async (t) => {
+  if (+process.versions.node.split('.')[0] < 22) return t.skip('raw deflate needs Node 22');
+  const zip = archive();
+  const hash = Buffer.from(await webcrypto.subtle.digest('SHA-256', zip)).toString('hex');
+  const release = { ...parseRelease(meta, url), hash, size: zip.length };
+  const files = await verifyPackage(zip, release);
+  const storage = new Map();
+  const local = { setItem: (k, v) => storage.set(k, v), getItem: (k) => storage.get(k) };
+  const record = await journal('1.0.29', release, files, local);
+  record('execute pending', 'image', { verified: 20 });
+  const a = lastAttempt(local);
+  assert.equal(a.image.executed, 0);
+  assert.equal(a.image.verified, 20);
+  assert.ok(!JSON.stringify(a).includes('https'));
+  const command = [4096, 24, crc32(files.init)];
+  const partial = [4096, 20, crc32(files.image.slice(0, 20))];
+  assert.match(await compareArchive(a, zip, [command, partial]), /prefix CRC matches/);
+  assert.match(await compareArchive(a, zip, [[4096, 0, 0], partial]), /ambiguous/);
+  await assert.rejects(compareArchive(a, zip, [command, [4096, 20, 0]]), /CRC mismatch/);
+  await assert.rejects(compareArchive(a, zip, [command, [4096, files.image.length + 1, 0]]), /outside/);
+  await assert.rejects(compareArchive(a, zip.slice(1), [command, partial]), /SHA-256/);
+});
+test('a failed history write blocks setup but will not interrupt a live transfer', async () => {
+  let full = true,
+    warned = false;
+  const local = {
+    setItem() {
+      if (full) throw Error('quota');
+    },
+  };
+  const files = { init: new Uint8Array(24), image: new Uint8Array(16) };
+  await assert.rejects(journal('1.0.29', meta, files, local), /local storage/);
+  full = false;
+  const record = await journal('1.0.29', meta, files, local, () => {
+    warned = true;
+  });
+  full = true;
+  record('sending', 'image', { submitted: 8 });
+  assert.ok(warned);
 });

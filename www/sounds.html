@@ -75,15 +75,27 @@
           <button class="v2-ghost" id="export">Export notes</button>
         </section>
         <section class="v2-card">
-          <h2>Simulated tag</h2>
+          <h2>Simulated locator ring</h2>
           <p class="v2-note">
-            Saves only to this browser. No Bluetooth connection or firmware changes. Interrupt a save to test
-            whether the last complete sound survives.
+            Saves only to this browser. Each save sends 16-byte chunks to emulated firmware and checks every byte
+            before commit. No Bluetooth connection. Interrupt a save to test whether the last complete sound
+            survives.
           </p>
-          <button class="v2-cta" id="save">Save sound</button>
+          <button class="v2-cta" id="save">Set owner ring in simulator</button>
           <button class="v2-ghost" id="cut">Interrupt before commit</button>
           <p id="status" role="status"></p>
-          <button class="v2-tonal" id="saved">Play saved sound</button>
+          <label for="source">Simulate one ring cycle</label>
+          <select id="source" class="v2-input">
+            <option value="1">Find Hub · owner request</option>
+            <option value="2">Find My · owner request</option>
+            <option value="0">Unclassified request · fixed reference</option>
+          </select>
+          <button class="v2-tonal" id="saved">Simulate ring</button>
+          <button class="v2-ghost" id="stop">Stop preview</button>
+          <p class="v2-note">
+            The prototype assumes the system can identify an owner request. Other alerts keep a fixed sound. This
+            preview runs locally and sends no request to a tracker.
+          </p>
         </section>
       </main>
     </div>

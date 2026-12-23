@@ -190,5 +190,6 @@ export async function verifyPackage(zip, release) {
 
 export async function downloadRelease(release) {
   requireValue(release.enabled, 'The provider has paused updates.');
-  return verifyPackage(await get(release.url, release.size || LIMIT), release);
+  const zip = await get(release.url, release.size || LIMIT);
+  return { ...(await verifyPackage(zip, release)), zip };
 }
