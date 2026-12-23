@@ -39,3 +39,17 @@ Status codes are 0 success, 1 malformed frame, 2 wrong state or sequence, 3 boun
 - The synthetic linker script defines code at 0x10000, RAM at 0x100000 and two independent 544-byte storage records at 0x200000. The emulator loads the initial stack and Thumb entry from the synthetic vector table, then advances the mailbox at each breakpoint. The host supplies elapsed milliseconds. The output callback records the frequency, with zero for silence. This models scheduling, without driving an electrical buzzer.
 - The Wasm build exports `memory`, `boot()`, `request_ptr()`, `response_ptr()`, `exchange(length)`, `advance(ms)`, `frequency()`, `remaining()` and `slots_ptr()`. Write the request at the request pointer and copy the returned length of bytes at the response pointer. Boot clears playback and staging while preserving slots. To simulate persistence between instances, save and restore exactly 1088 bytes at the slot pointer and call boot before playback. Only restore while idle.
 - The controller writes the inactive slot body first, verifies it byte by byte, writes the four-byte marker last and rechecks the selected record. The ARM test corrupts a body byte before verification and models all 545 prefixes of a replacement record with an intact previous record. The Wasm test confirms the fallback after marker corruption. Simulated byte writes cannot establish flash erase isolation, voltage tolerance, retention or power-loss guarantees on real hardware. This protects only prototype score data. It does not establish a firmware rollback path.
+
+## Check the retail locator audio routine offline
+
+From the project root, run the following with an extracted T015D004 R30 BIN and optional Sound Lab JSON exports. The harness checks the input SHA-256 before executing the known ARM routine. Keep retail firmware and any private scores outside the repository.
+
+```sh
+firmware/prototype/check-r30.sh /path/to/firmware.bin /path/to/buzzer-score.json
+```
+
+The test builds the ARM controller, stages a score, reboots its emulator and requests each modeled owner ring. Python folds rests into the preceding gap and supplies the result via a simulated storage read to a second ARM emulator. This runs the actual 1.0.30 locator loader and tone converter from a read-only image. The test captures the frequency, on-time and gap triples before the buzzer driver and compares them to the expected values. It also checks a fresh stock lookup, the prototype’s fixed reference event, a full 32-note sequence and invalid inputs.
+
+This exercise covers the raw six-byte note representation, with a 192-byte payload ceiling. The prototype’s 128-event editor can generate scores beyond that limit. The test rejects more than 32 audible notes or a leading rest instead of silently truncating a song. The raw representation preserves millisecond timing. The compact representation is outside this test.
+
+The two emulators are connected by a test harness. No production owner-event classification, tag storage writes, physical buzzer measurements, radio service, boot or installation are tested. The harness emits no OTA package. Never flash the synthetic ELF or WASM. Replacing the shared locator record globally could also change alerts outside owner requests.

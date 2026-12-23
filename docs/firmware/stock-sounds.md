@@ -64,3 +64,7 @@ assert len(set(regions)) == 1 and len(regions[0]) == 844
 ```
 
 For the call paths, disassemble R30 as little-endian Arm Thumb, using the offsets above. Resolve PC-relative literal strings with the vector table at file offset `0x1000` corresponding to linked address `0x00404000`. Check the `sound.fmna` and `fp_sound_play` references before attributing a call to a specific tracking feature.
+
+## Executed audio path on R30
+
+The [offline integration test](../../firmware/prototype/README.md#check-the-retail-locator-audio-routine-offline) starts the supplied application at the locator loader, supplies an in-memory record and stops at the player call. Heap allocation, record retrieval, deallocation and peripheral setup are simulated. The loader’s length check, copy, conversion and player argument calculation execute as compiled. The stock record produced three 3800 Hz entries with on-times of 300 and gaps of 30, 30 and 1040. A synthetic 32-note record fit the 192-byte limit. All 13 private test melodies produced the expected player arguments for both modeled owner requests. This demonstrates format compatibility up to the playback boundary. Whether a real device can distinguish the requests, install a custom image or store a score independently of other alerts remains open.
