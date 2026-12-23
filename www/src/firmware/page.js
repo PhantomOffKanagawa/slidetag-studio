@@ -1,0 +1,298 @@
+import { devices, labelOf, load, save } from '../store.js';
+import { checkProvider, compareVersions, downloadRelease } from './provider.js';
+import { connectDfu, readVersion, restart } from './bluetooth.js';
+import { install, preflight } from './dfu.js';
+
+const $ = (id) => document.getElementById(id);
+const show = (id, visible) => {
+  $(id).hidden = !visible;
+};
+const text = (id, value) => {
+  $(id).textContent = value;
+};
+const current = () => $('current').value.trim();
+const provider = () => $('provider').value.trim();
+const saved = devices.active;
+const stored = load('firmwareProvider', {}).url || '';
+let release, bundle, link, scannedId;
+let busy = false,
+  attempted = false,
+  rebooted = false,
+  installing = false;
+
+text('tagName', saved ? labelOf(saved) : 'SlideTag');
+text(
+  'saved',
+  saved?.firmware ? 'Last seen on ' + saved.firmware + '. Verify before updating.' : 'T015D004 · display firmware',
+);
+$('current').value = saved?.firmware || '';
+$('provider').value = stored;
+$('remember').checked = !!stored;
+show('forget', !!stored);
+
+function message(value, error = false) {
+  text('status', value);
+  $('status').classList.toggle('error', error);
+  show('status', !!value);
+  if (value && !installing) $('status').scrollIntoView({ block: 'nearest' });
+}
+
+function refresh() {
+  for (const id of ['current', 'read', 'provider', 'remember', 'forget', 'check', 'download', 'ready', 'probe']) {
+    $(id).disabled = busy || (attempted && !['read', 'probe'].includes(id)) || !!link;
+  }
+  $('check').disabled ||= !provider();
+  $('connect').disabled = busy || attempted || !!link || !$('ready').checked;
+  $('restart').disabled = $('connect').disabled || rebooted;
+  $('consent').disabled = busy || attempted || !link;
+  $('start').disabled = $('consent').disabled || !$('consent').checked;
+  $('back').inert = installing;
+}
+
+function compare() {
+  bundle = null;
+  rebooted = false;
+  $('ready').checked = $('consent').checked = false;
+  show('prepare', false);
+  show('install', false);
+  show('release', !!release);
+  show('download', false);
+  if (!release) return;
+  text('comparison', 'Enter the installed version to compare.');
+  if (!current()) return;
+  try {
+    const order = compareVersions(release.version, current());
+    text(
+      'comparison',
+      order === 0
+        ? 'You’re on the latest version.'
+        : order < 0
+          ? 'Installed version is newer. Downgrades are blocked.'
+          : 'Newer version available',
+    );
+    show('download', order > 0 && release.enabled);
+  } catch (e) {
+    text('comparison', e.message);
+  }
+}
+
+function resetProvider() {
+  release = null;
+  compare();
+  message('');
+  refresh();
+}
+function forget() {
+  save('firmwareProvider', { url: '' });
+  show('forget', false);
+}
+$('forget').onclick = () => {
+  forget();
+  $('remember').checked = false;
+  $('provider').value = '';
+  resetProvider();
+};
+$('provider').oninput = resetProvider;
+$('remember').onchange = () => {
+  if (!$('remember').checked) forget();
+};
+$('current').oninput = () => {
+  scannedId = null;
+  compare();
+  message('');
+};
+$('ready').onchange = $('consent').onchange = refresh;
+
+function action(id, task) {
+  $(id).onclick = async () => {
+    if (busy || $(id).disabled) return;
+    busy = true;
+    refresh();
+    try {
+      await task();
+    } catch (e) {
+      message(
+        e.message === 'Failed to fetch'
+          ? 'Fetch failed. Check the URL, network and provider CORS permissions.'
+          : e.message,
+        true,
+      );
+    } finally {
+      busy = false;
+      refresh();
+    }
+  };
+}
+
+action('read', async () => {
+  message('Looking for the display firmware version…');
+  const scan = await readVersion();
+  scannedId = scan.id;
+  $('current').value = scan.version;
+  if (devices.list.some((d) => d.id === scan.id)) devices.upsert({ id: scan.id, firmware: scan.version });
+  text('saved', 'Read from MS01 · verify this is your intended tag.');
+  if (attempted) {
+    message(
+      scan.version === release.version
+        ? 'The display advertises the expected version ' + scan.version + '.'
+        : 'The display advertises ' +
+            scan.version +
+            '. Expected ' +
+            release.version +
+            '. Do not retry automatically.',
+    );
+    return;
+  }
+  compare();
+  message('Tag advertised ' + current() + '.');
+});
+
+action('check', async () => {
+  resetProvider();
+  message('Checking the provider…');
+  release = await checkProvider(provider(), navigator.language.split('-')[0]);
+  if ($('remember').checked) {
+    save('firmwareProvider', { url: provider() });
+    show('forget', true);
+  }
+  text('latest', release.version);
+  text('notes', release.notes);
+  text('policy', release.enabled ? '' : 'This provider has paused installation.');
+  show('package', release.enabled);
+  if (release.enabled) {
+    text('host', 'Download host · ' + new URL(release.url).host);
+    text('hash', release.hash);
+  }
+  compare();
+  message('');
+  $('release').scrollIntoView({ block: 'nearest' });
+});
+
+action('download', async () => {
+  if (!release?.enabled || compareVersions(release.version, current()) <= 0) return;
+  message('Verifying ZIP, checksum, device family and embedded version…');
+  bundle = await downloadRelease(release);
+  const automatic = compareVersions(current(), '1.0.28') > 0;
+  show('restart', automatic);
+  text(
+    'mode',
+    automatic
+      ? 'The tag may beep when checking tracking status. Skip restart if already in update mode.'
+      : 'Turn the tag off and back on to look for update mode. Do not power cycle during installation.',
+  );
+  show('download', false);
+  show('prepare', true);
+  message('Package verified against the provider’s checksum. This does not authenticate the publisher.');
+});
+
+action('restart', async () => {
+  rebooted = true;
+  message('Choose MS01 to check tracking status and request a restart.');
+  try {
+    await restart(scannedId);
+    message('Restart acknowledged. Choose EH-TEST-FF now.');
+  } catch (e) {
+    if (e.code === 'cancelled') {
+      rebooted = false;
+      throw e;
+    }
+    if (e.code !== 'restart-uncertain') {
+      bundle = null;
+      show('download', true);
+      show('prepare', false);
+      throw e;
+    }
+    message('Restart unconfirmed. ' + e.message + ' Check for EH-TEST-FF before retrying.', true);
+  }
+});
+
+function report(line) {
+  $('report').textContent += line + '\n';
+}
+
+async function inspect(only) {
+  text('report', '');
+  message('Select EH-TEST-FF. Checking transfer state…');
+  let selected,
+    gone = false;
+  try {
+    selected = await connectDfu(() => {
+      gone = true;
+      if (link && link === selected) {
+        link = null;
+        $('consent').checked = false;
+        if (!attempted) {
+          show('install', false);
+          message('Disconnected. Reconnect and check again.', true);
+          refresh();
+        }
+      }
+    });
+    await preflight(selected, only ? 24 : bundle.init.length, report, only ? undefined : bundle.image.length);
+    if (gone) throw new Error('Disconnected during preflight.');
+    if (only) return message('No partial state reported. No firmware sent.');
+    link = selected;
+    text('target', 'Install ' + release.version);
+    text('start', 'Install ' + release.version);
+    show('install', true);
+    message('Both DFU queries passed. No firmware sent yet.');
+  } finally {
+    if (selected && selected !== link) await selected.close();
+  }
+}
+
+action('connect', () => inspect(false));
+action('probe', () => inspect(true));
+
+function warn(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+window.addEventListener('pagehide', () => {
+  if (!installing) link?.close();
+});
+action('start', async () => {
+  if (!bundle || !link || !release.enabled || compareVersions(release.version, current()) <= 0) return;
+  const selected = link;
+  installing = attempted = true;
+  refresh();
+  window.addEventListener('beforeunload', warn);
+  show('progress', true);
+  report('Attempt · ' + current() + ' → ' + release.version + '\nSHA-256 · ' + release.hash);
+  message('Sending initialization data…');
+  $('status').scrollIntoView({ block: 'nearest' });
+  let lock;
+  try {
+    try {
+      lock = await navigator.wakeLock?.request('screen');
+    } catch {
+      /* optional */
+    }
+    await install(selected, bundle.init, bundle.image, (done, total, ack) => {
+      $('progress').value = Math.min(ack ? 100 : 99, Math.floor((done * 100) / total));
+      message(
+        done.toLocaleString() +
+          ' / ' +
+          total.toLocaleString() +
+          (ack ? ' bytes acknowledged.' : ' bytes submitted. Keep the screen awake.'),
+      );
+    });
+    message(
+      'Transfer acknowledged. Wait for startup, then check the advertised version. Expected ' +
+        release.version +
+        '.',
+    );
+  } catch (e) {
+    message(
+      'Installation unconfirmed. ' + e.message + ' Keep power on. Verify the version before any retry.',
+      true,
+    );
+  } finally {
+    window.removeEventListener('beforeunload', warn);
+    installing = false;
+    link = null;
+    await selected.close();
+    await lock?.release();
+  }
+});
+refresh();

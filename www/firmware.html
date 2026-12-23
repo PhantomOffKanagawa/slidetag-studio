@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en" class="v2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Firmware updates · SlideTag Studio</title>
+    <link rel="stylesheet" href="v2.css" />
+    <link rel="icon" href="icon.svg" />
+    <style>
+      [hidden] {
+        display: none !important;
+      }
+      main {
+        padding: 4px 16px calc(32px + var(--v2-safe-bottom));
+      }
+      .v2-card {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+        overflow-wrap: anywhere;
+      }
+      h2,
+      p,
+      pre {
+        margin: 0;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      .v2-bar a {
+        padding: 10px;
+        font-size: 24px;
+      }
+      .v2-app button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .v2-app button {
+        white-space: normal;
+      }
+      .v2-app .v2-input {
+        font-size: 16px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .v2-note,
+      summary {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+      }
+      .row button {
+        flex: none;
+      }
+      input[type='checkbox'],
+      progress {
+        accent-color: var(--v2-accent);
+      }
+      .tick {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 14px;
+      }
+      .tick input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 1px 0;
+      }
+      .warn {
+        color: var(--v2-warn);
+      }
+      pre,
+      code {
+        font: 13px/1.5 var(--v2-mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #notes {
+        white-space: pre-line;
+      }
+      #status {
+        padding: 12px;
+        border-radius: 8px;
+        background: var(--v2-tonal-bg);
+        color: var(--v2-tonal-fg);
+      }
+      #status.error {
+        color: var(--v2-warn);
+        background: var(--v2-surface2);
+      }
+      progress {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="v2-app">
+      <header class="v2-bar pad">
+        <a href="./#tags" id="back" aria-label="Back to Your tags">←</a>
+        <h1>Firmware updates</h1>
+        <span class="v2-sec">Beta</span>
+      </header>
+      <main class="v2-scroll">
+        <section class="v2-card">
+          <h2 id="tagName">SlideTag</h2>
+          <p id="saved" class="v2-note"></p>
+          <label for="current">Installed version</label>
+          <div class="row">
+            <input id="current" disabled class="v2-input" placeholder="1.0.29" maxlength="9" autocomplete="off" />
+            <button id="read" class="v2-tonal">Read tag</button>
+          </div>
+          <p class="v2-note">
+            Wake MS01 with the rear button. If your browser cannot read advertisements, enter the verified version
+            yourself.
+          </p>
+          <label for="provider">Update provider URL</label>
+          <input
+            id="provider" disabled
+            class="v2-input"
+            type="url"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="https://…"
+          />
+          <p class="v2-note">
+            Use a trusted HTTPS link to the latest release JSON. Checking contacts that provider without sending
+            your tag ID or version.
+          </p>
+          <label class="tick"><input type="checkbox" id="remember" />Remember this address on this device</label>
+          <button id="check" disabled class="v2-cta">Check for updates</button>
+          <button id="forget" class="v2-link" hidden>Forget provider</button>
+        </section>
+        <section class="v2-card" id="release" hidden>
+          <div class="row"><span class="v2-sec">Latest release</span><strong id="latest"></strong></div>
+          <h2 id="comparison"></h2>
+          <p id="notes" class="v2-note"></p>
+          <p id="policy" class="warn"></p>
+          <div id="package" hidden>
+            <p id="host" class="v2-note"></p>
+            <details>
+              <summary>Package SHA-256</summary>
+              <code id="hash"></code>
+            </details>
+          </div>
+          <button id="download" class="v2-tonal" hidden>Download and verify</button>
+        </section>
+        <section class="v2-card" id="prepare" hidden>
+          <h2>Prepare your tag</h2>
+          <p>
+            Use a fresh battery. Keep your original photos and record your settings. Unlink Find Hub or Find My
+            while the tag is nearby. Close other tag apps.
+          </p>
+          <p class="warn">
+            An interrupted install could disable the tag. Key backup, rollback and recovery are unverified.
+          </p>
+          <label class="tick"
+            ><input type="checkbox" id="ready" />I verified the version and T015D004 model, unlinked tracking and
+            isolated this tag.</label
+          >
+          <p id="mode" class="v2-note"></p>
+          <button id="restart" class="v2-tonal">Restart MS01 into update mode</button>
+          <button id="connect" class="v2-cta">Connect to EH-TEST-FF and check</button>
+          <p class="v2-note">
+            Choose immediately after restart. This name is shared across devices. The check queries transfer state
+            without sending firmware.
+          </p>
+        </section>
+        <section class="v2-card" id="install" hidden>
+          <h2 id="target"></h2>
+          <p>
+            Keep this page open and the screen awake. Stay close to the tag. Never remove its battery during an
+            update.
+          </p>
+          <label class="tick"
+            ><input id="consent" type="checkbox" />I recognize this device, trust the provider and accept the risk
+            of an unrecoverable update.</label
+          >
+          <button id="start" class="v2-cta">Install</button>
+          <progress id="progress" max="100" value="0" hidden></progress>
+        </section>
+        <p id="status" role="status" hidden></p>
+        <pre id="report"></pre>
+        <details id="diagnostics">
+          <summary>Check an interrupted transfer</summary>
+          <p class="v2-note">
+            Only after the previous transfer has stopped, choose your tag in update mode. This reads the two
+            offsets and CRCs. It cannot restore keys or resume a transfer.
+          </p>
+          <button class="v2-ghost" id="probe">Check DFU state only</button>
+        </details>
+      </main>
+    </div>
+    <script type="module" src="src/firmware/page.js"></script>
+  </body>
+</html>

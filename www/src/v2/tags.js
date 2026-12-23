@@ -172,12 +172,20 @@ export function initTags(root) {
           ${list}
           <button class="v2-tonal" type="button" data-r="add">${icon('plus', { size: 20 })}Add a tag</button>
         </div>
+        <div style="padding:12px 16px 0">
+          <button class="v2-ghost" type="button" data-r="firmware" style="width:100%" ${tag.busy ? 'disabled' : ''}>Firmware updates</button>
+        </div>
         ${detail}
         ${tools}
       </div>
       ${sheet}`;
 
     const q = (name) => root.querySelector(`[data-r="${name}"]`);
+    q('firmware').onclick = async () => {
+      if (tag.busy) return;
+      await tag.disconnect();
+      location.assign('firmware.html');
+    };
     for (const node of root.querySelectorAll('[data-pick]')) {
       node.onclick = async () => {
         if (node.dataset.pick === devices.activeId) return;

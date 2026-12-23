@@ -1,0 +1,67 @@
+# SlideTag firmware recovery and interruption handling
+
+**One T015D004 tag completed a browser upgrade from 1.0.29 to 1.0.30. Recovery from an interrupted write, recovery after power loss, downgrading and booting custom firmware are unverified.** The tag advertised 1.0.30 as MS01 after installation. A successful transfer is insufficient evidence of a second bootable image or a protected rescue path.
+
+## If an update stalls
+
+1. Keep power and Bluetooth on. Keep the page open while an operation is pending. The test tag accepted a single data object covering the entire image, so the final CRC may arrive only after all the data has been submitted. Avoid battery removal, factory resets and concurrent updaters.
+2. Once the updater has stopped, save the phase, error, model, starting and target versions, package SHA-256, and last device-reported offset and CRC. Keep the exact ZIP locally. A provider’s latest release can change between attempts. Avoid sharing credentials, pairing material, addresses or private provider URLs.
+3. Look for the display advertisement and verify the version. The separate tracker advertisement cannot confirm the display version. The MS01 address changed during testing. Physically isolate the tag and do not rely on the shared name EH-TEST-FF to identify it.
+4. Use the following observations to decide what to do. No recovery sequence in this document authorizes an automatic write.
+
+| Observation | Response |
+|---|---|
+| Expected version on the intended display | Verify the display, buttons and normal app connection. Avoid reflashing merely because the last acknowledgement was lost. |
+| Previous version boots normally | Check tag identity and version again. If only discovery or SELECT failed before any update write, resolve the connection issue and repeat preflight. If a write started, seek vendor recovery guidance before a fresh attempt. |
+| Only EH-TEST-FF is visible | If the device can be identified, reconnect for SELECT diagnostics only. Preserve both results. Report any partial state to vendor support or follow the official app's documented recovery procedure if available. |
+| No confirmed display or DFU radio | Allow startup time, verify Bluetooth and check the normal wake action once the transfer is known to have stopped. Escalate to vendor service if the device remains unavailable. There is no verified hardware rescue sequence here. |
+
+## Evidence from the supplied artifacts
+
+The three ZIPs contain one application entry in `manifest.json`, one 24-byte `firmware.dat` and one `firmware.bin`. There is no separately packaged bootloader, device backup or recovery partition. These archives cannot restore a particular tag's provisioning. Keep an older official package for comparison without assuming the tag will accept it as a downgrade.
+
+| Version | BIN bytes | CRC-32 of DAT | CRC-32 of BIN |
+|---|---:|---|---|
+| 1.0.27 | 443,356 | d8d41e49 | c7b88d92 |
+| 1.0.29 | 447,528 | 39f2bbb6 | 7efc520c |
+| 1.0.30 | 448,516 | 37c0244c | 1c1f87ad |
+
+These fixture values use Python `binascii.crc32` on the uncompressed files. CRC checks detect transfer errors. They cannot establish publisher identity. Authenticate the release using a trusted source and verify the full archive digest before any reboot or transfer. A digest obtained from the same untrusted endpoint as the ZIP offers no independent release authentication.
+
+### What the phone app can attempt
+
+In MemoryLink 1.0.1.91, `classes.dex` bridge `co.retopro.memorylink.bridge.T0` hands the ZIP to Nordic's library, disables packet receipt notifications and sets a 400 ms data object preparation delay. The observed call chain does not explicitly disable resume. In `classes3.dex`, examine `no.nordicsemi.android.dfu.SecureDfuImpl`:
+
+- `performDfu` checks `EXTRA_DISABLE_RESUME`. `sendInitPacket` compares the command offset and CRC with the corresponding DAT prefix. The method has branches for a matching partial prefix, a complete command and a reset stream.
+- `sendFirmware` compares the reported data CRC with the archive stream's cumulative CRC at that offset. It can continue a matching partial object, handle a complete object boundary separately, and rewind the stream to the current object's start on mismatch. Checksum retries are bounded. Disconnects also have explicit failure paths.
+- `selectObject` decodes three little-endian 32-bit fields. `DfuProgressInfo.getAvailableObjectSizeIsBytes` limits the next object to the smaller of the remaining image and the remaining object space.
+
+This is **host library logic**. Its presence does not establish what this tag preserves on disconnect, after a reboot or after battery loss.
+
+### What the tag disclosed
+
+The owner's Android Chrome preflight on 1.0.29 reported maximum 268,435,456 (0x10000000), offset zero and CRC zero for both SELECT queries. Treat that maximum as a protocol limit. R30 therefore fits in one 24-byte command object and one 448,516-byte data object. There are no intermediate executed data-object checkpoints in this layout. A browser write resolving without response measures submitted bytes. The device's offset, CRC and execute result are separate evidence.
+
+The table locates ASCII diagnostics at decimal byte offsets in each uncompressed BIN. Reproduce by searching each byte string for the exact prefix shown.
+
+| String prefix | R27 | R29 | R30 |
+|---|---:|---:|---:|
+| `Data object CRC` | 95668 | 96908 | 97320 |
+| `Update MBR,` | 95696 | 96936 | 97348 |
+| `Update MBR failed` | 95756 | 96996 | 97408 |
+| `Erasing 0x` | 411067 | 414635 | 415371 |
+| `User abort DFU` | 411094 | 414662 | 415398 |
+| `Update NVDS` | 411151 | 414719 | 415455 |
+| `Created size NOT match` | 411217 | 414785 | 415521 |
+| `DFU success` | 411250 | 414818 | 415554 |
+
+These diagnostics suggest erase and persistent metadata operations. They do not identify the erase target, when the active image changes, or whether a user abort leaves the old application usable. References to image slots and handling incomplete photos cannot establish firmware rollback support.
+
+## Browser design and verification gates
+
+- Capture a local, per-attempt journal before the first write. Bind it to package and component SHA-256 digests, target model, version, component lengths, phase, and object boundaries. Track submitted and acknowledged bytes separately. Do not store provisioning secrets. Prevent simultaneous sessions in other tabs.
+- Query command `06 01` and data `06 02` independently. Validate response opcode, status, length, maximum, offset and CRC. Reject stale replies after reconnection. For an ordinary fresh installation require both offset/CRC pairs to be zero and adequate maximum sizes. Recheck before writing. After a known interruption, zero counters alone cannot certify that the previous image is intact.
+- Treat CREATE and all later steps as potentially destructive. After an error, stop writes, release the connection and require a new preflight. Never infer that a lost EXECUTE acknowledgement means the command failed. Do not blindly replay CREATE, EXECUTE, abort or erase.
+- For future resume diagnostics, compare each reported offset with its component length and compute CRC-32 over exactly the corresponding prefix. For example, a data offset of 2000 covers BIN bytes 0 through 1999. A mismatch, changed archive, conflicting component state, unverifiable target, or offset outside the file blocks resume. Even a match is only a candidate for recovery. At an exact boundary the write may already have been executed.
+- Keep automatic resume and rollback disabled until validated on spare hardware with an independent restoration path. First simulate wrong package, partial command, partial data, stale CRC, duplicate replies, disconnect before and after every command, lost final acknowledgement, and changed device address. Require zero writes after uncertain failure.
+- Only then test controlled link loss on an expendable tag, one phase at a time, beginning before CREATE. Record both SELECT replies on reconnect and the subsequent advertised version. Separate link-loss, reboot and power-loss experiments. Require documented restoration of stock firmware and normal display and tracking behavior before testing custom images. A saved ZIP and a successful normal upgrade do not meet this condition.
