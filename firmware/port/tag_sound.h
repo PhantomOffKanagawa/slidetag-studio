@@ -18,6 +18,7 @@ unsigned tag_sound_write(const struct sound_link *, unsigned offset, unsigned wi
 // Only the platform may classify the current ring. The default is stock.
 // Never infer owner authorization from an active phone link or a BLE frame.
 enum ring_origin { UNKNOWN_RING, HUB_RING, FIND_MY_RING, FIXED_RING, SEPARATED_RING };
-void tag_sound_filter(enum ring_origin source, unsigned owner_confirmed,
+// Pass 1 for player_idle only with exclusive access to an empty idle player through enqueue.
+void tag_sound_filter(enum ring_origin source, unsigned owner_confirmed, unsigned player_idle,
                       unsigned group, uint8_t *temporary_copy, unsigned size);
 #endif

@@ -21,7 +21,7 @@ static void set16(uint8_t *p, unsigned v) {
 __attribute__((used,noinline))
 unsigned r30_after_read(unsigned group, uint8_t *copy, unsigned size,
                         const struct ring_context *ctx) {
-    if (!ctx || ctx->owner_confirmed != 1 ||
+    if (!ctx || ctx->owner_confirmed != 1 || ctx->player_idle != 1 ||
         (ctx->origin != HUB_RING && ctx->origin != FIND_MY_RING) ||
         group != 0x88 || size != 196 || !copy || copy[0] != 30 ||
         copy[1] != 0 || copy[2] != 18 || copy[3] != 60 ||

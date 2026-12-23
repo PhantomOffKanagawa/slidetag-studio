@@ -41,7 +41,7 @@ def tones(events):
 ROUTES = {1: 0x4908c, 2: 0x3247a, 3: 0x48d8c, 4: 0x33624}
 
 
-def run(image, unit, route, owner=0, damage=False):
+def run(image, unit, route, owner=0, damage=False, *, idle=1, cursor=187):
     if hashlib.sha256(image).hexdigest() != R30:
         raise ValueError('This harness supports the exact R30 reference BIN only.')
     record = image[0x320:0x3e4]
@@ -69,7 +69,17 @@ def run(image, unit, route, owner=0, damage=False):
     cpu.mem_write(slots, bytes(snapshot))
     cpu.mem_protect(slots, 4096, UC_PROT_READ)
     ctx = RAM+0x10000
-    cpu.mem_write(ctx, pack('<IIII', route, owner, slots, slots+544))
+    cpu.mem_write(ctx, pack('<IIIII', route, owner, slots, slots+544, idle))
+    # Exercise the stock queue, including wrapping from entry 187 to zero.
+    # Simulate an initialized player and stub its timer. For a busy player
+    # leave only enough space for the three original notes.
+    queue = RAM+0x103e8
+    assert 0 <= cursor < 188
+    head = cursor if idle != 0 else (cursor+3) % 188
+    cpu.mem_write(RAM+0x55c0+10, b'\x01')
+    initial = bytes([0xa5]) * (188*6)
+    cpu.mem_write(queue, initial + bytes([head, cursor, 0]))
+    timers = []
     cpu.reg_write(UC_ARM_REG_R0, 1)
     cpu.reg_write(UC_ARM_REG_R1, 12000)
     cpu.reg_write(UC_ARM_REG_R2, 0)
@@ -93,21 +103,37 @@ def run(image, unit, route, owner=0, damage=False):
             machine.reg_write(UC_ARM_REG_R3, ctx)
             machine.reg_write(UC_ARM_REG_PC, unit.addr['r30_after_read'] | 1)
             return
-        elif off == 0x24c3c:  # capture the actual arguments before hardware playback
+        elif off == 0x24c3c:
             count = machine.reg_read(UC_ARM_REG_R1)
-            if count > 32 or seen != ['read']:
+            if not 1 <= count <= 32 or seen != ['read']:
                 raise ValueError('Unexpected playback path')
             seen.append(list(iter_unpack('<HHH', machine.mem_read(arg, count*6))))
+            return  # Execute the retail enqueue and duration routines.
+        elif off == 0x46de:
+            assert arg == RAM+0x55c0+0x30
+            timers.append(machine.reg_read(UC_ARM_REG_R1))
+            machine.reg_write(UC_ARM_REG_R0, 0)
+        elif off == 0x24cdc:  # player return, before restoring caller registers
+            assert len(seen) == 2 and timers == [1, 0]
+            expected = bytearray(initial)
+            for i, tone in enumerate(seen[1]):
+                start = ((cursor+i) % 188)*6
+                expected[start:start+6] = pack('<HHH', *tone)
+            tail = (cursor+len(seen[1])) % 188
+            expected.extend([head, tail, int(head == tail)])
+            assert machine.mem_read(queue, len(expected)) == expected
+            assert arg == sum(on+gap for _, on, gap in seen[1])
+            seen.append('queued')
             machine.emu_stop()
             return
         else:  # deallocation and peripheral setup (return values unused)
             machine.reg_write(UC_ARM_REG_R0, 0)
         machine.reg_write(UC_ARM_REG_PC, machine.reg_read(UC_ARM_REG_LR))
 
-    for addr in (0xd130, 0x38c6, 0x34644, 0x2aab8, 0x36b5a, 0x255b0, 0x4426, 0x2cf0c, 0x6b68, 0x24d58, 0x24c3c):
+    for addr in (0xd130, 0x38c6, 0x34644, 0x2aab8, 0x36b5a, 0x255b0, 0x4426, 0x2cf0c, 0x6b68, 0x24d58, 0x24c3c, 0x4ad4, 0x46de, 0x24cdc):
         cpu.hook_add(UC_HOOK_CODE, external, begin=BASE+addr, end=BASE+addr)
     cpu.emu_start((BASE+ROUTES[route]) | 1, BASE+len(image), count=1000000)
-    if len(seen) != 2:
+    if len(seen) != 3:
         raise RuntimeError('Did not reach the playback interface.')
     return seen[1]
 
@@ -128,6 +154,8 @@ if __name__ == '__main__':
             playback = unit.play(bytes([9, source]))
             assert playback == [tuple(event) for event in events]
             assert run(image, unit, source, owner=1) == expected
+            assert run(image, unit, source, owner=1, idle=0) == original
+            assert run(image, unit, source, owner=1, idle=2) == original
             assert run(image, unit, source, owner=0) == original
             assert run(image, unit, source, owner=2) == original
             assert run(image, unit, source, owner=1, damage=True) == original
@@ -141,6 +169,11 @@ if __name__ == '__main__':
         assert run(image, unit, source, owner=1) == original
     for events in ([[523, 80], [0, 25], [784, 85]], [[880, 500]]*32):
         exercise(events)
+    # Use the maximum length score at every possible start index.
+    for cursor in range(188):
+        assert run(image, unit, 1, owner=1, cursor=cursor) == [(880, 500, 0)] * 32
+        assert run(image, unit, 1, owner=1, idle=0, cursor=cursor) == original
+    print('Stock queue passed every start index, duration, wrap and busy fallback check.')
     for unsupported in ([[440, 20]]*33, [[0, 20], [440, 20]]):
         unit.stage(b''.join(pack('<HH', *event) for event in unsupported))
         unit.frame(bytes([4]))

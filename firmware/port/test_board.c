@@ -44,7 +44,7 @@ int test_init(void) {
 }
 int test_filter(unsigned source,unsigned owner,uint8_t *out) {
     uint8_t stock[196]={30,0,18,60,216,14,44,1,30,0,216,14,44,1,30,0,216,14,44,1,16,4};
-    tag_sound_filter(source,owner,0x88,stock,sizeof stock);
+    tag_sound_filter(source,owner,1,0x88,stock,sizeof stock);
     memcpy(out,stock+4,stock[2]);
     return stock[2];
 }
@@ -74,6 +74,11 @@ int main(void) {
     sound_disconnect(owner.connection);
     assert(!erased && !programmed);
     assert(put(440) && put(880));
+    for(unsigned idle=0;idle<=2;idle++) {
+        uint8_t record[196]={30,0,18,60,216,14};
+        tag_sound_filter(HUB_RING,1,idle,0x88,record,sizeof record);
+        assert(record[4]+256u*record[5]==(idle==1 ? 880u : 3800u));
+    }
     uint8_t baseline[2][4096];
     memcpy(baseline,flash,sizeof flash);
     for(int i=0;i<=544;i++) {

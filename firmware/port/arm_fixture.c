@@ -29,7 +29,7 @@ void reset_handler(void) {
             case 1: result=tag_sound_read(&link,0,payload,20); break;
             case 2: result=tag_sound_write(&link,0,1,0,payload,size); break;
             case 3: sound_disconnect(link.connection); break;
-            case 4: tag_sound_filter(source,owner,0x88,payload,196); break;
+            case 4: tag_sound_filter(source,owner,1,0x88,payload,196); break;
         }
     }
 }

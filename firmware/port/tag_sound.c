@@ -16,9 +16,9 @@ unsigned tag_sound_write(const struct sound_link *link, unsigned offset, unsigne
     if (offset || with_response!=1 || prepared || !sound_mounted()) return 1;
     return sound_service_write(link,in,length);
 }
-void tag_sound_filter(enum ring_origin source, unsigned owner_confirmed,
+void tag_sound_filter(enum ring_origin source, unsigned owner_confirmed, unsigned player_idle,
                       unsigned group, uint8_t *temporary_copy, unsigned size) {
     if (!sound_mounted()) return;
-    const struct ring_context event = {source,owner_confirmed,slots_ptr(),slots_ptr()+544};
+    const struct ring_context event = {source,owner_confirmed,slots_ptr(),slots_ptr()+544,player_idle};
     r30_after_read(group,temporary_copy,size,&event);
 }

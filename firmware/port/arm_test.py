@@ -107,5 +107,6 @@ if __name__ == '__main__':
                 if image is not None and source:
                     assert run(image, board, source, owner=owner) == expected
             if image is not None and source:
+                assert run(image, board, source, owner=1, idle=0) == ORIGINAL
                 assert run(image, board, source, owner=1, damage=True) == ORIGINAL
     print(f'ARM port passed {len(scores)} uploads, resets and ring checks. Retail audio exercised: {image is not None}')

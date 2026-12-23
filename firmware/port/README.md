@@ -23,7 +23,7 @@ firmware/port/test.sh --browser /path/to/firmware.bin /path/to/scores/*.json
 |---|---|---|
 | Native storage | 4,096 interrupted erase positions, 545 program boundaries, 136 power checks and 104 failed reads during a replacement | Real erase units, voltage, wear, write timing and boot recovery |
 | Linked ARM library | Upload, verify, commit, reset RAM, remount, then compare every note on all five request classes with three owner flag values | Retail startup, task scheduling and source of trust |
-| Optional R30 | Execute four stock audio paths with a simulated read callback and a read-only snapshot of the ARM score records. Check playback arguments and corrupted-record fallback | Live dispatch, electrical output and audible duration |
+| Optional R30 | Execute four stock audio paths with a simulated read callback and a read-only snapshot of the ARM score records. Check queued notes, reported duration, busy player and corrupted-record fallback | Live dispatch, electrical output and audible duration |
 | Optional Chromium | Select a simulated peripheral, send a score through the Sound Lab page, verify saved state after reset and check owner and non-owner output on native C and ARM | Real BLE pairing, radio reliability and phone permissions |
 
 ## Board integration contract
@@ -32,7 +32,7 @@ Link `libtag_sound.a` with a compatible Thumb EABI application and include [tag_
 
 1. Supply a static [storage callback table](storage.h) to `tag_sound_init`. Reserve two dedicated, independently erasable regions, each with at least 544 usable bytes. The fixture assumes 4 KiB per region. No retail addresses are selected. Require independent four-byte programming at offset 540, coherent readback and adequate power for each operation. Keep both regions separate from all firmware, update metadata, settings, keys and identity. Refuse writes during DFU. On mount or verification failure keep the original sound and investigate before remounting.
 2. Register [STR1](../../docs/firmware/sound-ble.md) only after successful mount. Pass encrypted, owner-authorized connections to the read and write callbacks with fresh platform context for each operation. Reject unsupported ATT forms. Call `sound_disconnect` on disconnect, authorization loss and session expiry. Never accept owner status from the browser. The device verifies the staged score and reads storage back before confirming a save.
-3. Call `tag_sound_filter` on a temporary 196-byte copy of the matching stock record after a successful read. Require trusted authorization for **this ring request** before setting the owner flag. Preserve stock behavior for all unknown, separated and safety requests. Retain the platform's original stop and duration controls. The [retail routing evidence](../../docs/firmware/ring-routing.md) does not supply this authorization. Leave the flag clear on an unverified platform.
+3. Call `tag_sound_filter` on a temporary 196-byte copy of the matching stock record after a successful read. Require trusted authorization for **this ring request** before setting the owner flag. Preserve stock behavior for all unknown, separated and safety requests. Pass `player_idle=1` only when the player is idle with an empty queue and the platform can serialize access through enqueue. Pass zero if uncertain. Retain the platform's original stop and duration controls. The [retail routing evidence](../../docs/firmware/ring-routing.md) does not supply this authorization. Leave the flag clear on an unverified platform.
 
 ## Release decision
 
