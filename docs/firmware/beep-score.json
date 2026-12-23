@@ -1,0 +1,15 @@
+{
+  "title": "Lantern at the Pass",
+  "description": "Original monophonic adventure cue for a passive piezo prototype",
+  "repeat": 1,
+  "duration_ms": 980,
+  "notes": [
+    {"frequency_hz": 1319, "on_ms": 80, "gap_ms": 30},
+    {"frequency_hz": 1760, "on_ms": 145, "gap_ms": 35},
+    {"frequency_hz": 1661, "on_ms": 70, "gap_ms": 20},
+    {"frequency_hz": 1976, "on_ms": 100, "gap_ms": 75},
+    {"frequency_hz": 2637, "on_ms": 85, "gap_ms": 25},
+    {"frequency_hz": 2349, "on_ms": 95, "gap_ms": 20},
+    {"frequency_hz": 1760, "on_ms": 200, "gap_ms": 0}
+  ]
+}

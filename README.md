@@ -59,7 +59,12 @@ pixel; `test/image.test.mjs` checks it against output of the official app's own 
 Whenever the app needs the tag it shows a sheet asking you to press the button on the back,
 and connects as soon as the tag wakes up. Errors say what to do with the tag, not just what failed.
 
-Not carried over from the official app: firmware updates, NFC pairing, the cloud account,
+**Firmware updates (beta)** are under **Your tags → Firmware updates**. Enter a trusted
+provider's HTTPS latest-release URL to compare versions. No provider or firmware is bundled.
+Read the [setup, preservation and recovery guide](docs/firmware/README.md) before installing.
+The separate [custom sound prototype](docs/firmware/lantern.wav) plays on your own device.
+
+Not carried over from the official app: NFC pairing, the cloud account,
 phone-scheduled picture changes, to-do lists and stickers.
 
 ## Layout

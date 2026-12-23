@@ -15,7 +15,7 @@ async function load() {
   return plugins;
 }
 
-async function ble() {
+export async function ble() {
   const { BleClient } = await load();
   ready ??= BleClient.initialize({ androidNeverForLocation: true }).catch((error) => {
     ready = null;

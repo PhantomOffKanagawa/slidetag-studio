@@ -1,6 +1,8 @@
 // Offline shell: network first so updates show up immediately, cache as fallback.
-const CACHE = 'slidetag-v12';
+const CACHE = 'slidetag-v20';
 const SHELL = [
+  'sounds.html', 'src/sound/prototype.js', 'src/sound/prototype.wasm', 'src/sound/convert.js', 'src/sound/page.js',
+  'firmware.html', 'src/firmware/recovery.js', 'src/firmware/version-filter.js', 'src/firmware/page.js', 'src/firmware/provider.js', 'src/firmware/bluetooth.js', 'src/firmware/dfu.js',
   './', 'index.html', 'styles.css', 'v2.css', 'icon.svg', 'manifest.webmanifest',
   'src/app.js', 'src/session.js', 'src/tag.js', 'src/protocol.js', 'src/image.js', 'src/draw.js',
   'src/store.js', 'src/ui.js', 'src/errors.js', 'src/transport/web.js', 'src/shared.js', 'src/v2/kit.js', 'src/v2/home.js', 'src/v2/photo.js', 'src/v2/album.js',
@@ -20,7 +22,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  // Never cache user-supplied feeds, signed downloads or failed provider responses.
+  if (event.request.method !== 'GET' || event.request.cache === 'no-store'
+      || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {

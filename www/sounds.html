@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="v2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Sound lab · SlideTag Studio</title>
+    <link rel="stylesheet" href="v2.css" />
+    <style>
+      main {
+        padding: 4px 16px 32px;
+      }
+      .v2-card {
+        display: grid;
+        gap: 14px;
+        padding: 16px;
+        margin-bottom: 16px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      h2,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      audio,
+      select,
+      input {
+        width: 100%;
+      }
+      .v2-app button:disabled {
+        opacity: 0.45;
+      }
+      #plot {
+        display: flex;
+        height: 72px;
+        background: var(--v2-surface2);
+        border-radius: 12px;
+        padding: 8px;
+        align-items: flex-end;
+        gap: 1px;
+      }
+      #plot i {
+        background: var(--v2-accent, #7cdaca);
+        border-radius: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="v2-app">
+      <header class="v2-bar pad">
+        <a href="./#tags" aria-label="Back to tags">←</a>
+        <h1>Sound lab</h1>
+        <span class="v2-sec">Simulator</span>
+      </header>
+      <main class="v2-scroll">
+        <section class="v2-card">
+          <h2>Source audio</h2>
+          <p class="v2-note">
+            Choose a short clip. Convert up to 16 seconds into 128 buzzer notes or rests. Audio stays in this
+            browser.
+          </p>
+          <select id="preset" class="v2-input" aria-label="Clips" hidden>
+            <option value="">Choose a clip</option>
+            <!-- clips -->
+          </select>
+          <input type="file" accept="audio/*" id="file" aria-label="Local audio" />
+          <audio id="original" controls hidden></audio>
+          <div id="plot" aria-hidden="true"></div>
+          <p id="info" class="v2-note"></p>
+          <button class="v2-tonal" id="play">Preview buzzer</button>
+          <button class="v2-ghost" id="export">Export notes</button>
+        </section>
+        <section class="v2-card">
+          <h2>Simulated locator ring</h2>
+          <p class="v2-note">
+            Saves only to this browser. Each save sends 16-byte chunks to emulated firmware and checks every byte
+            before commit. No Bluetooth connection. Interrupt a save to test whether the last complete sound
+            survives.
+          </p>
+          <button class="v2-cta" id="save">Set owner ring in simulator</button>
+          <button class="v2-ghost" id="cut">Interrupt before commit</button>
+          <p id="status" role="status"></p>
+          <label for="source">Simulate one ring cycle</label>
+          <select id="source" class="v2-input">
+            <option value="1">Find Hub · owner request</option>
+            <option value="2">Find My · owner request</option>
+            <option value="0">Unclassified request · fixed reference</option>
+          </select>
+          <button class="v2-tonal" id="saved">Simulate ring</button>
+          <button class="v2-ghost" id="stop">Stop preview</button>
+          <p class="v2-note">
+            The prototype assumes the system can identify an owner request. Other alerts keep a fixed sound. This
+            preview runs locally and sends no request to a tracker.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="src/sound/page.js"></script>
+  </body>
+</html>

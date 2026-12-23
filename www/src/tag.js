@@ -7,6 +7,7 @@ import {
   buildPages,
   chunk,
   clearCacheCommand,
+  command,
   firmwareTimestamp,
   imageConfirmCommand,
   findDeviceCommand,
@@ -122,7 +123,7 @@ export class SlideTag extends EventTarget {
   }
 
   /** Send a command frame and wait for the tag's reply to that command. */
-  async #request(frame, timeoutMs = 20000) {
+  async #request(frame, timeoutMs = 20000, withoutResponse = false) {
     if (!this.#link) throw new TagError('Not connected to a tag.', 'dropped');
     if (this.#waiter) throw new TagError('Another command is still waiting for a reply.', 'busy');
     const cmd = frame[6];
@@ -135,7 +136,7 @@ export class SlideTag extends EventTarget {
     });
     this.#log(`→ ${toHex(frame)}`);
     try {
-      await this.#write(frame);
+      await this.#write(frame, withoutResponse);
     } catch (error) {
       this.#failWaiter(error);
     }
@@ -239,6 +240,24 @@ export class SlideTag extends EventTarget {
       this.#log(`→ ${toHex(frame)}`);
       await this.#write(frame);
       return seen;
+    });
+  }
+
+  /** Check the binding state on the same link before requesting update mode. */
+  restartForUpdate() {
+    return this.#exclusive(async () => {
+      const state = await this.#request(findDeviceCommand(), 5000, true);
+      if (state.findState !== 0) {
+        throw new TagError('Cannot confirm an unlinked tag. Check Find Hub or Find My.', 'bound');
+      }
+      // The tag may disconnect immediately. Never replay the restart automatically.
+      let result;
+      try {
+        result = await this.#request(command(0x20, [0, 0]), 5000, true);
+      } catch (error) {
+        throw new TagError(error.message, 'restart-uncertain');
+      }
+      if (!result.ok) throw new TagError('The tag rejected the restart.', 'rejected');
     });
   }
 
