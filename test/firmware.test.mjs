@@ -43,10 +43,14 @@ test('relative or signed URLs, localized notes and paused updates', () => {
 });
 
 // Synthetic, non-flashable archive with a stored init and two deflated entries.
-function archive() {
-  const bin = Buffer.concat([Buffer.from('EH_QD_XT_T015D004_6_V5.0.0_R30'), Buffer.from('5852fd21101e', 'hex')]);
+function archive(size = 0x1038, versionWord = 0x6626a100) {
+  const bin = Buffer.alloc(size);
+  bin.write('EH_QD_XT_T015D004_6_V5.0.0_R30');
+  bin.set(Buffer.from('5852fd21101e', 'hex'), 40);
+  bin.writeUInt32LE(versionWord, 0x1034);
   const dat = Buffer.alloc(24);
   dat.writeUInt32LE(0x01bfdf55);
+  dat.writeUInt32LE(0x6626a100, 16);
   dat.writeUInt32LE(bin.length, 20);
   const files = {
     'manifest.json': Buffer.from(
@@ -100,6 +104,13 @@ test('package is checked against provider hash, size and embedded version', asyn
     await assert.rejects(verifyPackage(zip, { ...release, ...change }));
   if (Number(process.versions.node.split('.')[0]) >= 22) {
     assert.equal((await verifyPackage(zip, release)).init.length, 24);
+    for (const bad of [archive(0x75801), archive(0x1038, 1)]) {
+      const digest = Buffer.from(await webcrypto.subtle.digest('SHA-256', bad)).toString('hex');
+      await assert.rejects(
+        verifyPackage(bad, { ...release, hash: digest, size: bad.length }),
+        /unsupported SlideTag ZIP|Unexpected model/,
+      );
+    }
     await assert.rejects(verifyPackage(zip, { ...release, version: '1.0.31' }), /Unexpected model/);
   }
 });
@@ -143,10 +154,15 @@ test('SELECT diagnostics send no firmware and reject partial state', async () =>
     );
     if (partial) await assert.rejects(check, /existing transfer/);
     else await check;
-    assert.deepEqual(sent, [
-      [6, 1],
-      [6, 2],
-    ]);
+    assert.deepEqual(
+      sent,
+      partial
+        ? [[6, 1]]
+        : [
+            [6, 1],
+            [6, 2],
+          ],
+    );
   }
 });
 
@@ -280,6 +296,7 @@ test('diagnostics require the original archive and validate partial counters loc
   assert.equal(a.image.executed, 0);
   assert.equal(a.image.verified, 20);
   assert.ok(!JSON.stringify(a).includes('https'));
+  assert.match(await compareArchive(a, zip), /both components match/);
   const command = [4096, 24, crc32(files.init)];
   const partial = [4096, 20, crc32(files.image.slice(0, 20))];
   assert.match(await compareArchive(a, zip, [command, partial]), /EXECUTE acknowledgement is missing/);

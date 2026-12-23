@@ -46,13 +46,14 @@ export async function journal(from, release, bundle, storage = localStorage, onS
 }
 
 export async function compareArchive(attempt, zip, states) {
-  if (!attempt || !states || states.length !== 2) throw Error('Check both DFU objects first.');
+  if (!attempt || (states !== undefined && states.length !== 2)) throw Error('Incomplete offline evidence.');
   const files = await verifyPackage(zip, { enabled: true, hash: attempt.hash, version: attempt.version });
   const lines = [];
   for (const [i, name] of ['init', 'image'].entries()) {
     const file = files[name];
     if (file.length !== attempt[name].length || (await digest(file)) !== attempt[name].sha256)
       throw Error('Component mismatch.');
+    if (!states) continue;
     const [max, offset, crc] = states[i];
     if (!Number.isInteger(max) || max <= 0 || max > 0x7fffffff || (!i && max < file.length))
       throw Error('Invalid ' + name + ' object maximum.');
@@ -64,6 +65,8 @@ export async function compareArchive(attempt, zip, states) {
       name + ' · ' + offset + '/' + file.length + ' bytes · ' + (offset ? 'prefix CRC matches' : 'empty counter'),
     );
   }
+  if (!states)
+    return 'ZIP and both components match the saved attempt. This does not verify the tag or establish a safe retry.';
   lines.push(explainTransfer(attempt, states, files));
   return lines.join('\n') + '\nCounters cannot confirm identity, execution or a safe retry. No firmware sent.';
 }

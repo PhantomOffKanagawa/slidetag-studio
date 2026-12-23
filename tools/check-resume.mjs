@@ -1,4 +1,5 @@
 // Run on a local reference archive. No Bluetooth, network or writing.
+import { simulate, r30Disconnect } from './dfu-simulator.mjs';
 import { readFileSync } from 'node:fs';
 import { crc32 as independent } from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -61,4 +62,48 @@ for (const [index, name] of ['init', 'image'].entries()) {
   assert.equal(classifyTransfer(lastAttempt(storage), states), 'pending');
   record('execute acknowledged', name, { executed: length });
   console.log(version, name, length + 1, 'offsets checked. Final CRC', running.toString(16));
+}
+
+// Exercise a full simulated handoff, then compare the reconstructed buffers to
+// the exact archive. The receiver keeps its active object in RAM across drops.
+const cuts = [
+  ['init', 1],
+  ['init', 20],
+  ['image', 1],
+  ['image', 2000],
+  ['image', Math.floor(files.image.length / 2)],
+  ['image', files.image.length - 1],
+];
+const run = await simulate(files, cuts);
+assert.equal(run.result, 'continued');
+assert.equal(run.history.length, cuts.length);
+assert.equal(run.commits, 2);
+console.log(version, 'six interruptions, two objects acknowledged, reconstructed bytes match.');
+const uncertain = await simulate(files, [], { fault: 'lost-execute' });
+assert.equal(uncertain.result, 'pending');
+assert.equal(uncertain.commits, 2);
+assert.equal(uncertain.packets, uncertain.history[0].packets);
+console.log(version, 'missing final acknowledgement stopped without replay.');
+
+if (version === '1.0.30') {
+  for (const received of [1, 127, 128, 129, 2000, files.image.length - 1, files.image.length]) {
+    const assumed = r30Disconnect(files.image, received, { initAccepted: true });
+    const early = r30Disconnect(files.image, received, { initAccepted: true, earlyQuery: true });
+    assert.equal(early.observed.offset, 0);
+    assert.equal(early.observed.crc, assumed.observed.crc);
+    if (assumed.status === 'partial') {
+      // Conditional byte reconstruction only, using the modeled retained prefix.
+      const { offset, crc } = assumed.observed;
+      assert.equal(crc32(files.image.subarray(offset), crc), independent(files.image));
+    }
+    console.log(
+      'R30 model',
+      received,
+      'received,',
+      assumed.observed.offset,
+      'if init accepted,',
+      early.observed.offset,
+      'with premature query',
+    );
+  }
 }

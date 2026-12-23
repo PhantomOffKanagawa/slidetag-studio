@@ -70,8 +70,9 @@ export function controlChannel(write, send, onDisconnect) {
   return { command, send: packet, receive, disconnect };
 }
 
-// SELECT only. Do not create, execute, change receipt settings or send packets.
-export async function preflight({ command }, initLength, report, imageLength, states = []) {
+// Fresh installs only. A data SELECT without valid initialization can clear
+// volatile progress on R30. Never use this to investigate an interruption.
+export async function preflight({ command }, initLength, report, imageLength) {
   const problems = [];
   for (const [type, label] of [
     [1, 'Command'],
@@ -83,7 +84,6 @@ export async function preflight({ command }, initLength, report, imageLength, st
     } catch (e) {
       throw Error(label + ' SELECT (06 0' + type + '): ' + e.message);
     }
-    states.push(result);
     const [max, offset, crc] = result;
     report(
       label + ' · max ' + max + ' bytes · offset ' + offset + ' · CRC 0x' + crc.toString(16).padStart(8, '0'),
@@ -97,6 +97,7 @@ export async function preflight({ command }, initLength, report, imageLength, st
     if (!max || max > 0x7fffffff || (type === 1 && max < initLength))
       problems.push(label + ' object size incompatible.');
     if (offset || crc) problems.push(label + ' has existing transfer state. Do not overwrite it.');
+    if (problems.length) break;
   }
   if (problems.length) throw Error(problems.join(' '));
 }

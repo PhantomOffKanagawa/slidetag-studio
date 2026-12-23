@@ -61,9 +61,8 @@ function refresh() {
     'download',
     'ready',
     'archive',
-    'probe',
   ]) {
-    $(id).disabled = busy || (attempted && !['read', 'probe', 'match', 'candidate'].includes(id)) || !!link;
+    $(id).disabled = busy || (attempted && !['read', 'match', 'candidate'].includes(id)) || !!link;
   }
   $('check').disabled ||= !provider();
   $('connect').disabled = busy || attempted || !!link || !$('ready').checked;
@@ -136,7 +135,7 @@ function action(id, task) {
     busy = true;
     refresh();
     try {
-      if (['start', 'probe', 'restart', 'connect'].includes(id) && navigator.locks) {
+      if (['start', 'restart', 'connect'].includes(id) && navigator.locks) {
         await navigator.locks.request('slidetag-dfu', { ifAvailable: true }, async (lock) => {
           if (!lock) throw Error('Another tab is using the updater.');
           await task();
@@ -221,11 +220,17 @@ action('check', async () => {
   $('release').scrollIntoView({ block: 'nearest' });
 });
 
-let diagnosticState, diagnosticAttempt;
+let diagnosticAttempt;
 function showAttempt() {
   try {
+    diagnosticAttempt = null;
+    show('localCheck', false);
+    text('evidence', '');
+    $('localZip').value = '';
     const a = lastAttempt();
-    if (!a) return;
+    if (!a) return text('attempt', 'No local attempt recorded.');
+    diagnosticAttempt = a;
+    show('localCheck', true);
     $('resolved').checked = false;
     show(
       'prior',
@@ -260,16 +265,16 @@ showAttempt();
 $('localZip').onchange = async () => {
   const file = $('localZip').files[0];
   if (!file) return;
-  const states = diagnosticState;
+  const attempt = diagnosticAttempt;
   text('evidence', 'Checking archive locally…');
   let result;
   try {
     if (file.size > 2097152) throw Error('Archive too large.');
-    result = await compareArchive(diagnosticAttempt, new Uint8Array(await file.arrayBuffer()), states);
+    result = await compareArchive(attempt, new Uint8Array(await file.arrayBuffer()));
   } catch (e) {
     result = e.message;
   }
-  if (states === diagnosticState && $('localZip').files[0] === file) text('evidence', result);
+  if (attempt === diagnosticAttempt && $('localZip').files[0] === file) text('evidence', result);
 };
 action('archive', async () => {
   if (!bundle) return;
@@ -321,12 +326,8 @@ function report(line) {
   $('report').textContent += line + '\n';
 }
 
-async function inspect(only) {
+async function inspect() {
   text('report', '');
-  show('localCheck', false);
-  text('evidence', '');
-  $('localZip').value = '';
-  diagnosticState = [];
   message('Select EH-TEST-FF. Checking transfer state…');
   let selected,
     gone = false;
@@ -343,15 +344,8 @@ async function inspect(only) {
         }
       }
     });
-    await preflight(
-      selected,
-      only ? 24 : bundle.init.length,
-      report,
-      only ? undefined : bundle.image.length,
-      diagnosticState,
-    );
+    await preflight(selected, bundle.init.length, report, bundle.image.length);
     if (gone) throw new Error('Disconnected during preflight.');
-    if (only) return message('No partial state reported. No firmware sent.');
     link = selected;
     text('target', 'Install ' + release.version);
     text('start', 'Install ' + release.version);
@@ -359,20 +353,10 @@ async function inspect(only) {
     message('Both DFU queries passed. No firmware sent yet.');
   } finally {
     if (selected && selected !== link) await selected.close();
-    if (only && diagnosticState.length === 2) {
-      try {
-        diagnosticAttempt = lastAttempt();
-      } catch {
-        diagnosticAttempt = null;
-      }
-      show('localCheck', !!diagnosticAttempt);
-      showAttempt();
-    }
   }
 }
 
-action('connect', () => inspect(false));
-action('probe', () => inspect(true));
+action('connect', inspect);
 
 function warn(event) {
   event.preventDefault();

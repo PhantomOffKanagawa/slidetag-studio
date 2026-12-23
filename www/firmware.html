@@ -194,14 +194,14 @@
           </div>
           <label class="tick"
             ><input type="checkbox" id="ready" />I verified the version and T015D004 model, unlinked tracking and
-            isolated this tag.</label
+            isolated this tag. This is a fresh update with no interrupted transfer.</label
           >
           <p id="mode" class="v2-note"></p>
           <button id="restart" class="v2-tonal">Restart MS01 into update mode</button>
           <button id="connect" class="v2-cta">Connect to EH-TEST-FF and check</button>
           <p class="v2-note">
-            Choose immediately after restart. This name is shared across devices. The check queries transfer state
-            without sending firmware.
+            Choose immediately after restart. This name is shared across devices. Only use this check for a fresh
+            install. On a stopped transfer it may clear the saved position.
           </p>
         </section>
         <section class="v2-card" id="install" hidden>
@@ -220,15 +220,15 @@
         <p id="status" role="status" hidden></p>
         <pre id="report"></pre>
         <details id="diagnostics">
-          <summary>Check an interrupted transfer</summary>
-          <p class="v2-note">
-            Only after the previous transfer has stopped, choose your tag in update mode. This reads the two
-            offsets and CRCs. It cannot restore keys or resume a transfer.
+          <summary>Review an interrupted transfer offline</summary>
+          <p class="warn">
+            Keep the tag powered. Do not reconnect for diagnostics. A data query can clear saved progress. Retain
+            this report and the original ZIP.
           </p>
+          <p class="v2-note">This history comes from this browser only. No Bluetooth requests are sent here.</p>
           <pre id="attempt"></pre>
-          <button class="v2-ghost" id="probe">Check DFU state only</button>
           <div id="localCheck" hidden>
-            <label for="localZip">Compare the last attempt’s ZIP with these counters locally</label>
+            <label for="localZip">Verify the ZIP against the recorded attempt</label>
             <input id="localZip" type="file" accept=".zip" />
             <pre id="evidence"></pre>
           </div>

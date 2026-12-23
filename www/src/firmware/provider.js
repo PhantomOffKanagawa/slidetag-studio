@@ -116,7 +116,7 @@ async function extract(zip) {
   const limits = new Map([
     ['manifest.json', 8192],
     ['firmware.dat', 24],
-    ['firmware.bin', LIMIT],
+    ['firmware.bin', 0x75800],
   ]);
   for (let i = 0; i < 3; i++) {
     check(at + 46 <= end && u32(at) === 0x02014b50);
@@ -173,6 +173,9 @@ export async function verifyPackage(zip, release) {
   requireValue(
     init.length === 24 &&
       new DataView(init.buffer, init.byteOffset).getUint32(20, true) === image.length &&
+      new DataView(init.buffer, init.byteOffset).getUint32(16, true) === 0x6626a100 &&
+      image.length >= 0x1038 &&
+      new DataView(image.buffer, image.byteOffset).getUint32(0x1034, true) === 0x6626a100 &&
       init.slice(0, 4).every((v, i) => v === [0x55, 0xdf, 0xbf, 1][i]) &&
       text.includes('EH_QD_XT_T015D004_6_V5.0.0_R') &&
       image.some(
