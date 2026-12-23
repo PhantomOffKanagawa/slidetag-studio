@@ -63,6 +63,7 @@ and connects as soon as the tag wakes up. Errors say what to do with the tag, no
 provider's HTTPS latest-release URL to compare versions. No provider or firmware is bundled.
 Read the [setup, preservation and recovery guide](docs/firmware/README.md) before installing.
 The separate [custom sound prototype](docs/firmware/lantern.wav) plays on your own device.
+[Sound Lab](www/sounds.html) supports score previews and [experimental Web Bluetooth uploads](firmware/port/README.md) to compatible development devices. Stock tags lack a verified upload interface.
 
 Not carried over from the official app: NFC pairing, the cloud account,
 phone-scheduled picture changes, to-do lists and stickers.

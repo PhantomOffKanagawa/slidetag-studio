@@ -1,7 +1,7 @@
 // Offline shell: network first so updates show up immediately, cache as fallback.
-const CACHE = 'slidetag-v20';
+const CACHE = 'slidetag-v21';
 const SHELL = [
-  'sounds.html', 'src/sound/prototype.js', 'src/sound/prototype.wasm', 'src/sound/convert.js', 'src/sound/page.js',
+  'sounds.html', 'src/sound/ble.js', 'src/sound/prototype.js', 'src/sound/prototype.wasm', 'src/sound/convert.js', 'src/sound/page.js',
   'firmware.html', 'src/firmware/recovery.js', 'src/firmware/version-filter.js', 'src/firmware/page.js', 'src/firmware/provider.js', 'src/firmware/bluetooth.js', 'src/firmware/dfu.js',
   './', 'index.html', 'styles.css', 'v2.css', 'icon.svg', 'manifest.webmanifest',
   'src/app.js', 'src/session.js', 'src/tag.js', 'src/protocol.js', 'src/image.js', 'src/draw.js',

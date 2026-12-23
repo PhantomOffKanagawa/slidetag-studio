@@ -1,15 +1,50 @@
+import { uploadSound, validateSound } from './ble.js';
 import { createPrototype } from './prototype.js';
 import { convert, mixChannels } from './convert.js';
 
 const $ = (id) => document.getElementById(id);
 const key = 'sound-sim-v1';
 let store, ctx, osc, url;
+let uploading = false;
+function deviceControls() {
+  let error = '';
+  try {
+    validateSound(score);
+  } catch (e) {
+    error = e.message;
+  }
+  const available = !!navigator.bluetooth?.requestDevice;
+  $('compatibility').textContent =
+    error ||
+    (available
+      ? 'Fits the device limit of 32 audible notes.'
+      : 'Web Bluetooth is unavailable. Use a compatible browser over HTTPS.');
+  $('upload').disabled = uploading || !available || !!error;
+}
+$('upload').onclick = async () => {
+  if (uploading || $('upload').disabled) return;
+  uploading = true;
+  $('file').disabled = $('preset').disabled = true;
+  deviceControls();
+  $('transfer').textContent = 'Choose your development device. Keep it nearby until the save is confirmed.';
+  try {
+    await uploadSound(score);
+    $('transfer').textContent = 'Device confirmed the saved sound.';
+  } catch (e) {
+    $('transfer').textContent = e.name === 'NotFoundError' ? 'No compatible device selected.' : e.message;
+  } finally {
+    uploading = false;
+    $('file').disabled = $('preset').disabled = false;
+    deviceControls();
+  }
+};
 let score = [
   [523, 160],
   [659, 160],
   [784, 320],
 ];
 function show(message) {
+  deviceControls();
   $('status').textContent = message;
   $('saved').disabled = !$('source').value || !store;
   $('export').disabled = $('play').disabled = !score.length;
@@ -53,6 +88,7 @@ async function load(source, preset) {
   $('original').pause();
   $('original').hidden = true;
   if (url) URL.revokeObjectURL(url);
+  $('transfer').textContent = '';
   score = [];
   show('Converting…');
   try {

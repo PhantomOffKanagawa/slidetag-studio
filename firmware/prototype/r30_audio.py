@@ -60,9 +60,9 @@ def run(image, unit, route, owner=0, damage=False):
     cpu.mem_map(base, 65536)
     cpu.mem_write(base, bytes(unit.cpu.mem_read(base, 65536)))
     cpu.mem_protect(base, 65536, UC_PROT_READ | UC_PROT_EXEC)
-    slots = unit.addr['slots']
+    slots = 0x200000
     cpu.mem_map(slots, 4096)
-    snapshot = unit.cpu.mem_read(slots, 1088)
+    snapshot = unit.cpu.mem_read(unit.addr['slots'], 1088)
     if damage:
         for start in (0, 544):
             snapshot[start+12] ^= 1

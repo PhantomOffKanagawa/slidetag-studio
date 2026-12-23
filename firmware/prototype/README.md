@@ -1,6 +1,6 @@
 # Sound controller for a simulated Cortex-M4
 
-This prototype boots an independent sound controller in Unicorn. It shares the score validator and slot selection logic in [tone.c](../sound/tone.c) with a browser build. The prototype defines a new mailbox protocol for experiments. No Bluetooth service, SlideTag board support, radio, bootloader or retail firmware package is included. Do not send these frames or binaries to a tracker.
+This prototype boots an independent sound controller in Unicorn. It shares the score validator and slot selection logic in [tone.c](../sound/tone.c) with a browser build. It includes an offline mailbox and a separate handler for a proposed Bluetooth service. Both run in simulation. Do not send these frames or binaries to a retail tracker.
 
 ## Run it
 
@@ -14,7 +14,7 @@ uv run --no-project --with unicorn==2.1.4 --with pyelftools==0.33 python emulate
 
 The demo transfers an original rising chime, compares every staged byte, commits the score and prints the callback sequence. Expect 523 Hz, a rest, then 784, 988 and 1175 Hz. Append a raw score filename to the last command to play a different score. Use four bytes per event, a little-endian unsigned 16-bit frequency followed by a little-endian unsigned 16-bit duration. Frequency is 200–4000 Hz or zero for a rest. Duration is 10–1000 ms. Each score needs an audible event, at most 128 events and at most 16 seconds total.
 
-## Prototype protocol
+## Offline emulator mailbox
 
 One request at a time, no larger than 20 bytes. Opcode and status are one byte. All multibyte integers are unsigned little-endian. Replies start with the opcode and status. The host must compare every READ reply with the source score before COMMIT.
 
@@ -33,6 +33,19 @@ One request at a time, no larger than 20 bytes. Opcode and status are one byte. 
 These event labels exist only in the emulator. They confer no permissions. A real integration must obtain the event class from the trusted tracker stack, keep all unspecified and safety events on their original paths, and respect platform timing, loudness and stop handling. Never expose this mailbox as an unauthenticated Bluetooth service.
 
 Status codes are 0 success, 1 malformed frame, 2 wrong state or sequence, 3 bounds, 4 checksum mismatch, 5 invalid score and 6 storage verification failure. After a protocol error, ABORT and start over. A lost COMMIT acknowledgement requires checking STATUS first. This protocol assumes a trusted emulator caller and does not authenticate commands.
+
+## STR1 owner sound transfer
+
+The [service handler](sound_service.c) accepts only operations 01–05 from the table. Keep the mailbox private, including all playback, status and ring commands. The service and characteristic UUIDs are defined in [sound_service.h](sound_service.h). The characteristic supports ordinary reads and writes with response. Reject nonzero offsets, prepared writes and writes without response in the platform adapter.
+
+1. The first authorized read claims the session and returns ASCII `STR1`. The platform must supply a unique nonzero connection lifetime ID and fresh, verified encryption and owner flags on every operation. Never accept these values from the peer. Serialize service calls with playback and storage.
+2. Prefix every request with a sequence byte starting at 1. Keep the entire request within 20 bytes. Read each reply before writing again. Replies are sequence, opcode, status and optional data. An expected sequence is consumed even on a protocol error. The sequence never wraps. Use 16-byte chunks where possible.
+3. Compare all returned bytes before COMMIT. Transfer the original event bytes including rests. The first event must sound and at most 32 events may sound. The handler checks complete readback, CRC and score bounds before saving. CRC checks for accidental corruption only.
+4. A successful COMMIT or ABORT ends the session. The last reply remains readable until disconnect. If the final reply is lost after disconnect, the outcome is unknown. STR1 cannot query the saved score. Call `sound_disconnect(id)` on disconnect or loss of authorization to erase staging and responses. Other connections cannot evict this session.
+
+Wasm tests supply simulated platform state to `sound_read(id, encrypted, owner)` and `sound_write(id, encrypted, owner, length)`. Use `sound_request_ptr()` for input and `sound_response_ptr()` for output. Read returns a byte count or zero on refusal. Write returns zero on acceptance. These tests exercise the handler without verifying a radio or owner identity.
+
+The [board integration library](../port/README.md) defines `SLIDETAG_PORT`. This excludes the synthetic boot, test mailbox and playback controls, and uses platform-supplied storage operations. The board calls `tag_sound_init` before registering the service.
 
 ## Runtime and limits
 

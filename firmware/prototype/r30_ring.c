@@ -1,20 +1,11 @@
 // Offline ARM integration. Called on a per-request copy after a successful
 // storage read. No persistent writes. Unknown requests keep the original copy.
-#include <stdint.h>
+#include "r30_ring.h"
 
 int active_slot(const uint8_t *a, const uint8_t *b);
 
 enum origin {
     HUB_RING = 1, FIND_MY_RING = 2, FIXED_RING = 3, SEPARATED_RING = 4
-};
-
-// One trusted platform event, scoped to this invocation. No BLE client may
-// populate these fields. R30 does not expose a confirmed owner signal yet.
-struct ring_context {
-    uint32_t origin;
-    uint32_t owner_confirmed;
-    const uint8_t *a;
-    const uint8_t *b;
 };
 
 static unsigned get16(const uint8_t *p) {

@@ -36,6 +36,9 @@ The decoder accepts the observed three-file application ZIP format with stored o
 
 ## Research and first sound prototype
 
+- [Owner ring ARM library, verification and remaining hardware requirements](../../firmware/port/README.md)
+- [Browser sound upload protocol](sound-ble.md) and [owner versus safety ring routing](ring-routing.md)
+
 - [Firmware layout, buzzer evidence and development milestones](custom-firmware.md)
 - [Keep owner data safe and evaluate self-hosted tracking](preservation.md)
 - [Application slots, boot metadata and volatile transfer state](boot-layout.md)

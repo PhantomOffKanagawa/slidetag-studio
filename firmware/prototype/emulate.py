@@ -8,19 +8,19 @@ from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_PC, UC_CPU_ARM_CORTEX_M4
 
 
 class Machine:
-    def __init__(self, path):
+    def __init__(self, path, *, storage_size=4096):
         cpu = self.cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
         cpu.mem_map(0x10000, 65536)
         cpu.mem_map(0x100000, 32768)
-        cpu.mem_map(0x200000, 4096)
+        cpu.mem_map(0x200000, storage_size)
         with open(path, 'rb') as file:
             elf = ELFFile(file)
             self.addr = {sym.name: sym['st_value'] for sym in elf.get_section_by_name('.symtab').iter_symbols()}
             for section in elf.iter_sections():
                 if section['sh_flags'] & 2 and section['sh_type'] == 'SHT_PROGBITS':
                     cpu.mem_write(section['sh_addr'], section.data())
-        cpu.mem_write(self.addr['slots'], b'\xff' * 1088)
+        cpu.mem_write(0x200000, b'\xff' * storage_size)
         cpu.hook_add(UC_HOOK_INTR, self.pause)
         self.reset()
 

@@ -54,14 +54,14 @@
       <header class="v2-bar pad">
         <a href="./#tags" aria-label="Back to tags">←</a>
         <h1>Sound lab</h1>
-        <span class="v2-sec">Simulator</span>
+        <span class="v2-sec">Experimental</span>
       </header>
       <main class="v2-scroll">
         <section class="v2-card">
           <h2>Source audio</h2>
           <p class="v2-note">
-            Choose a short clip. Convert up to 16 seconds into 128 buzzer notes or rests. Audio stays in this
-            browser.
+            Choose a short clip. Convert up to 16 seconds into 128 buzzer notes or rests. Only the notes are sent
+            if you choose Bluetooth.
           </p>
           <select id="preset" class="v2-input" aria-label="Clips" hidden>
             <option value="">Choose a clip</option>
@@ -96,6 +96,16 @@
             The prototype assumes the system can identify an owner request. Other alerts keep a fixed sound. This
             preview runs locally and sends no request to a tracker.
           </p>
+        </section>
+        <section class="v2-card">
+          <h2>Send by Bluetooth</h2>
+          <p class="v2-note">
+            For development devices running the STR1 sound service. Stock SlideTags do not offer this service.
+            Sending a sound replaces the custom owner ring on the selected device.
+          </p>
+          <p id="compatibility" class="v2-note"></p>
+          <button id="upload" type="button" class="v2-cta" disabled>Choose device and send</button>
+          <p id="transfer" role="status" aria-live="polite"></p>
         </section>
       </main>
     </div>

@@ -1,6 +1,7 @@
 // Standalone sound controller for synthetic Cortex-M4 and WebAssembly targets.
 // No board addresses, radio, hardware flash drivers or retail image format.
 #include <stdint.h>
+#include "sound_service.h"
 
 #define SLOT 544u
 #define MARKER 540u
@@ -17,12 +18,14 @@ uint32_t event_at(const uint8_t *, unsigned);
 enum { BEGIN=1, WRITE, READ, COMMIT, ABORT, PLAY, STOP, STATUS, RING };
 enum { OK, MALFORMED, STATE, BOUNDS, CHECKSUM, SCORE, STORAGE };
 
-#ifndef __wasm__
+#if !defined(__wasm__) && !defined(SLIDETAG_PORT)
 __attribute__((section(".slots")))
 #endif
 static uint8_t slots[2][SLOT];
 
-static uint8_t request[FRAME], response[FRAME], data[CAPACITY], record[SLOT];
+static uint8_t record[SLOT];
+#ifndef SLIDETAG_PORT
+static uint8_t request[FRAME], response[FRAME], data[CAPACITY];
 static unsigned length, received, readback;
 static uint32_t expected_crc;
 static unsigned playing, index_next, left;
@@ -32,16 +35,19 @@ static volatile unsigned hz_out;
 static unsigned u16(const uint8_t *p) { return p[0] | ((unsigned)p[1] << 8); }
 static void put16(uint8_t *p, unsigned v) { p[0] = v; p[1] = v >> 8; }
 
-static uint32_t checksum(void) {
+#endif
+
+uint32_t sound_payload_crc(const uint8_t *bytes, unsigned size) {
     uint32_t crc = ~0u;
-    for (unsigned i=0; i<length; i++) {
-        crc ^= data[i];
+    for (unsigned i=0; i<size; i++) {
+        crc ^= bytes[i];
         for (unsigned j=0; j<8; j++)
             crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320u : 0);
     }
     return ~crc;
 }
 
+#ifndef SLIDETAG_PORT
 static void discard(void) {
     length = received = readback = expected_crc = 0;
 }
@@ -87,11 +93,14 @@ unsigned frequency(void) { return hz_out; }
 unsigned remaining(void) { return left; }
 uint8_t *request_ptr(void) { return request; }
 uint8_t *response_ptr(void) { return response; }
-#ifdef __wasm__
-uint8_t *slots_ptr(void) { return slots[0]; }
+#endif
+#if defined(__wasm__) || defined(SLIDETAG_PORT)
+uint8_t *slots_ptr(void) { return (uint8_t *)&slots; }
 #endif
 
+#ifndef SLIDETAG_PORT
 void boot(void) {
+    sound_service_reset();
     emit = output;
     stop();
     selected = -1;
@@ -99,14 +108,23 @@ void boot(void) {
     for (unsigned i=0; i<FRAME; i++) request[i] = response[i] = 0;
 }
 
+#endif
 static int active(void) { return active_slot(slots[0], slots[1]); }
 
-static unsigned commit(void) {
-    if (playing || !length || received != length || readback != length) return STATE;
-    if (checksum() != expected_crc) return CHECKSUM;
-    if (!score_valid(data, length)) return SCORE;
-    int slot = stage_score(slots[0], slots[1], data, length, record);
+unsigned sound_store_score(const uint8_t *bytes, unsigned size) {
+#ifndef SLIDETAG_PORT
+    if (playing) return STATE;
+#endif
+    if (!score_valid(bytes, size)) return SCORE;
+    int slot = stage_score(slots[0], slots[1], bytes, size, record);
     if (slot < 0 || slot > 1 || slot == active()) return STORAGE;
+#ifdef SLIDETAG_PORT
+    // The board implementation must verify the inactive record before success.
+    // Never install a candidate in the mirror after a failed persistence call.
+    extern int persist_score(unsigned dest, const uint8_t *record);
+    if (persist_score((unsigned)slot, record) != 1) return STORAGE;
+    for (unsigned i=0; i<SLOT; i++) slots[slot][i] = record[i];
+#else
     // Simulated independent erase and program. The volatile reads model actual
     // readback. Neither this memory model nor the marker implies flash atomicity.
     volatile uint8_t *dest = slots[slot];
@@ -115,9 +133,18 @@ static unsigned commit(void) {
     for (unsigned i=0; i<SLOT; i++)
         if (dest[i] != (i < MARKER ? record[i] : 0xff)) return STORAGE;
     for (unsigned i=MARKER; i<SLOT; i++) dest[i] = record[i];
+#endif
     if (active() != slot) return STORAGE;
-    discard();
     return OK;
+}
+
+#ifndef SLIDETAG_PORT
+static unsigned commit(void) {
+    if (!length || received != length || readback != length) return STATE;
+    if (sound_payload_crc(data,length) != expected_crc) return CHECKSUM;
+    unsigned result = sound_store_score(data,length);
+    if (result == OK) discard();
+    return result;
 }
 
 static unsigned handle(unsigned n, unsigned *reply) {
@@ -213,3 +240,4 @@ extern unsigned stack_top;
 __attribute__((used, section(".vectors")))
 const uintptr_t vectors[] = {(uintptr_t)&stack_top, (uintptr_t)reset_handler};
 #endif
+#endif // !SLIDETAG_PORT
