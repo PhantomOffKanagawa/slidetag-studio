@@ -7,7 +7,7 @@ export async function digest(bytes) {
     n.toString(16).padStart(2, '0'),
   ).join('');
 }
-const stockZip = '0eebac0fc236960f74d940abfe371317cd2dcafb5946da6be21b7e12fd24248e';
+export const stockZip = '0eebac0fc236960f74d940abfe371317cd2dcafb5946da6be21b7e12fd24248e';
 const version = '1.0.30';
 export function crc16(data) {
   let crc = 0;

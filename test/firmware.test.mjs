@@ -343,3 +343,26 @@ test('a failed history write blocks setup but will not interrupt a live transfer
   record('sending', 'image', { submitted: 8 });
   assert.ok(warned);
 });
+
+test('P2 checks the pinned stock digest before downloading and verifies the returned bytes', async (t) => {
+  const { downloadBase } = await import('../www/src/firmware/packages.js');
+  const { stockZip } = await import('../www/src/firmware/personalize.js');
+  const requests = [];
+  let feed;
+  t.mock.method(globalThis, 'fetch', async (address, options) => {
+    requests.push(address);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'no-store');
+    return address === url ? Response.json(feed) : new Response(new Uint8Array(24));
+  });
+  for (feed of [
+    meta,
+    { ...meta, checksumSha256: stockZip, version: '1.0.31' },
+    { ...meta, updatesEnabled: false },
+  ])
+    await assert.rejects(downloadBase(url), /exact stock|paused/);
+  assert.deepEqual(requests, [url, url, url]);
+  feed = { ...meta, checksumSha256: stockZip };
+  await assert.rejects(downloadBase(url), /SHA-256 mismatch/);
+  assert.equal(requests.at(-1), 'https://updates.example/r30.zip');
+});

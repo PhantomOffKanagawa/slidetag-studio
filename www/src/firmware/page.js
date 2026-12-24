@@ -6,10 +6,11 @@ import { matchPinBattery, batteryCheck, CHECK_LIFETIME, MIN_BATTERY, recentBatte
 import { journal, lastAttempt, compareArchive } from './recovery.js';
 import { install, preflight } from './dfu.js';
 
-import { classify, openPackage, eligible, checkHistory } from './packages.js';
+import { downloadBase, classify, openPackage, eligible, checkHistory } from './packages.js';
 import { isValidPin } from '../ring/pin.js';
 import { personalize } from './personalize.js';
-let localBundle,
+let providerBase,
+  localBundle,
   restarted = false,
   customStopped = false;
 const $ = (id) => document.getElementById(id);
@@ -160,7 +161,7 @@ function updateBuild() {
   show('checkBase', building && needsVersion);
   show('buildHint', building);
   if (!building) return;
-  const file = $('baseZip').files[0];
+  const file = $('baseZip').files[0] || providerBase;
   show('baseName', !!file);
   text('baseName', file?.name || '');
   const hint = needsVersion
@@ -179,7 +180,40 @@ function updateBuild() {
 }
 $('chooseBase').onclick = () => $('baseZip').click();
 $('chooseLocal').onclick = () => $('localZip').click();
-$('baseZip').onchange = $('pin').oninput = $('repeat').oninput = refresh;
+$('baseZip').onchange = () => {
+  if ($('baseZip').files.length) clearBase();
+  refresh();
+};
+$('pin').oninput = $('repeat').oninput = refresh;
+function clearBase() {
+  providerBase = null;
+  show('baseStatus', false);
+  text('baseStatus', '');
+}
+async function findBase() {
+  const url = provider();
+  if (!release?.custom || !url || !localBundle?.delta) return;
+  const patch = localBundle.delta;
+  show('baseStatus', true);
+  text('baseStatus', 'Checking the provider for the exact stock 1.0.30 ZIP…');
+  try {
+    const zip = await downloadBase(url);
+    if (provider() !== url || localBundle?.delta !== patch || $('baseZip').files.length) return;
+    providerBase = new File([zip], 'T015D004-1.0.30.zip');
+    text('baseStatus', 'Verified stock 1.0.30 from ' + new URL(url).host + ' · SHA-256 matched.');
+    if ($('remember').checked) {
+      save('firmwareProvider', { url });
+      show('forget', true);
+    }
+  } catch (e) {
+    text(
+      'baseStatus',
+      (e.name === 'TypeError' || e.name === 'TimeoutError'
+        ? 'The browser could not download the stock ZIP.'
+        : e.message) + ' Choose the original ZIP manually.',
+    );
+  }
+}
 
 function compare() {
   restarted = false;
@@ -433,6 +467,7 @@ action('loadDiagnostic', async () => {
     hash: p2Hash,
   });
   displayRelease();
+  await findBase();
 });
 $('openFile').onclick = () => $('firmwareFile').click();
 $('firmwareFile').onchange = async () => {
@@ -447,6 +482,7 @@ $('firmwareFile').onchange = async () => {
     if (file.size > 2097152) throw Error('Choose a file up to 2 MiB.');
     await loadBytes(new Uint8Array(await file.arrayBuffer()), expected);
     displayRelease();
+    await findBase();
   } catch (e) {
     message(e.message, true);
   } finally {
@@ -586,7 +622,7 @@ action('download', async () => {
 
   if (release.custom) {
     checkHistory(lastAttempt(), release.patch || release.hash);
-    const base = $('baseZip').files[0];
+    const base = $('baseZip').files[0] || providerBase;
     if (!base || base.size > 2097152) throw Error('Choose the original 1.0.30 ZIP.');
     if ($('pin').value !== $('repeat').value) throw Error('PINs do not match.');
     const built = await personalize(
@@ -720,6 +756,7 @@ function warn(event) {
   event.returnValue = true;
 }
 function clearPin() {
+  clearBase();
   $('pin').value = $('repeat').value = $('baseZip').value = '';
 }
 window.addEventListener('pagehide', () => {

@@ -1,8 +1,8 @@
 import { p2Hash } from './p2.js';
-import { verifyPackage, compareVersions } from './provider.js';
-import { digest } from './personalize.js';
+import { verifyPackage, compareVersions, checkProvider, downloadRelease } from './provider.js';
+import { digest, stockZip } from './personalize.js';
 const stock = {
-  '0eebac0fc236960f74d940abfe371317cd2dcafb5946da6be21b7e12fd24248e': '1.0.30',
+  [stockZip]: '1.0.30',
   fb85dbe12ed9db515ae8985892cf5a58b54f72419e397d5a6a7eb377a6f87580: '1.0.29',
   '85354af201e660017dd78ff1fb257c66cfc662cd31adf3d5a90a746a22658555': '1.0.27',
 };
@@ -15,7 +15,7 @@ export function classify(release) {
     custom: true,
     p2: true,
     notes:
-      'P2 beta · Custom ringtones for MS01. Check the tag, then choose your original 1.0.30 ZIP and set a PIN.',
+      'P2 beta · Custom ringtones for MS01. Check the tag, verify the original 1.0.30 ZIP and set a PIN.',
   };
 }
 export function eligible(release, current) {
@@ -66,4 +66,13 @@ export function checkHistory(prior, target = p2Hash) {
     prior.image.executed !== prior.image.length
   )
     throw Error('Previous update incomplete. Keep power on and review the report before any further update.');
+}
+
+// The feed can locate the base, but it cannot choose which bytes P2 patches.
+export async function downloadBase(url) {
+  const base = await checkProvider(url);
+  if (!base.enabled) throw Error('This provider has paused updates.');
+  if (base.version !== '1.0.30' || base.hash !== stockZip)
+    throw Error('This provider does not offer the exact stock 1.0.30 ZIP required by P2.');
+  return (await downloadRelease(base)).zip;
 }

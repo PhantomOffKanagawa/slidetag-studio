@@ -134,8 +134,9 @@
         <section class="v2-card" id="rings">
           <h2>Custom ringtones · P2 beta</h2>
           <p class="v2-note">
-            For SlideTag MS01 (T015D004) on stock 1.0.30. Use Chrome on Android. You’ll need the original
-            1.0.30 update ZIP. Your tag alone can’t supply this file.
+            For SlideTag MS01 (T015D004) on stock 1.0.30. Use Chrome on Android. Enter a trusted
+            <a href="#provider">provider URL</a> below before setup to fetch the original 1.0.30 ZIP
+            automatically, or choose the ZIP yourself. Setup does not install anything.
           </p>
           <details>
             <summary>Before you start</summary>
@@ -241,6 +242,7 @@
               Tested on one tag. An update can permanently disable yours. No recovery path has been verified.
               Install privately and choose a unique PIN you don’t use elsewhere.
             </p>
+            <p id="baseStatus" class="v2-note" role="status" hidden></p>
             <button class="v2-tonal" id="chooseBase" aria-describedby="baseName">
               Choose original 1.0.30 ZIP
             </button>

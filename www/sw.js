@@ -1,5 +1,5 @@
 // Offline shell: network first so updates show up immediately, cache as fallback.
-const CACHE = 'slidetag-roll-3';
+const CACHE = 'slidetag-provider-1';
 const SHELL = [
   'ring.html', 'src/ring/desk.css', 'src/ring/desk.js', 'src/ring/client.js', 'src/ring/score.js',
   'src/ring/roll.js','src/ring/library.js','src/ring/trim.js','src/ring/archive.js', 'src/ring/preview.js',
