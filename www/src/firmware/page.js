@@ -6,7 +6,15 @@ import { matchPinBattery, batteryCheck, CHECK_LIFETIME, MIN_BATTERY, recentBatte
 import { journal, lastAttempt, compareArchive } from './recovery.js';
 import { install, preflight } from './dfu.js';
 
-import { downloadBase, classify, openPackage, eligible, checkHistory } from './packages.js';
+import {
+  openPersonal,
+  checkCustomHistory,
+  downloadBase,
+  classify,
+  openPackage,
+  eligible,
+  checkHistory,
+} from './packages.js';
 import { isValidPin } from '../ring/pin.js';
 import { personalize } from './personalize.js';
 let providerBase,
@@ -126,6 +134,11 @@ function refresh() {
     'check',
     'download',
     'loadDiagnostic',
+    'customSource',
+    'customHash',
+    'customFile',
+    'pickCustom',
+    'verifyCustom',
     'ready',
     'archive',
   ]) {
@@ -133,6 +146,8 @@ function refresh() {
       busy || !!releaseLock || (attempted && !['read', 'match', 'candidate'].includes(id)) || !!link;
   }
   $('check').disabled ||= !provider();
+  $('verifyCustom').disabled ||=
+    !$('customFile').files.length || !/^[a-f0-9]{64}$/i.test($('customHash').value.trim());
   $('checkBase').disabled = $('match').disabled;
   $('chooseBase').disabled = $('download').disabled;
   updateBuild();
@@ -161,6 +176,16 @@ function updateBuild() {
   show('checkBase', building && needsVersion);
   show('buildHint', building);
   if (!building) return;
+  if (release.finished) {
+    $('download').disabled ||= needsVersion;
+    text(
+      'buildHint',
+      needsVersion
+        ? 'Check the installed version. This file requires stock 1.0.30.'
+        : 'Finished ZIP checked. No patch or PIN will be added.',
+    );
+    return;
+  }
   const file = $('baseZip').files[0] || providerBase;
   show('baseName', !!file);
   text('baseName', file?.name || '');
@@ -217,13 +242,19 @@ async function findBase() {
 
 function compare() {
   restarted = false;
-  show('pairing', !!release?.custom);
+  show('pairing', !!release?.custom && !release.finished);
   $('working').checked = false;
   show('asset', !!release?.github && !localBundle);
   if (release?.github) $('asset').href = release.url;
   text(
     'download',
-    release?.custom ? 'Build and verify update' : localBundle ? 'Review file' : 'Download and verify',
+    release?.finished
+      ? 'Review my ZIP'
+      : release?.custom
+        ? 'Build and verify update'
+        : localBundle
+          ? 'Review file'
+          : 'Download and verify',
   );
   bundle = null;
   rebooted = false;
@@ -241,7 +272,9 @@ function compare() {
     if (release.custom) {
       text(
         'comparison',
-        current() === '1.0.30' ? 'P2 beta · keeps version 1.0.30' : 'Requires display firmware 1.0.30.',
+        current() === '1.0.30'
+          ? 'Custom firmware · keeps version 1.0.30'
+          : 'Requires display firmware 1.0.30.',
       );
       return;
     }
@@ -411,15 +444,17 @@ async function detect(candidate) {
   text('saved', 'Read from MS01 · verify this is your intended tag.');
   if (attempted) {
     message(
-      release.custom
-        ? 'Version alone cannot confirm PIN firmware. After normal startup, use Check preset in Ring Studio.'
-        : compareVersions(scan.version, release.version) === 0
-          ? 'The display advertises the expected version ' + scan.version + '.'
-          : 'The display advertises ' +
-            scan.version +
-            '. Expected ' +
-            release.version +
-            '. Do not retry automatically.',
+      release.personal
+        ? 'Version alone cannot confirm this custom build. Verify normal startup and functionality.'
+        : release.custom
+          ? 'Version alone cannot confirm PIN firmware. After normal startup, use Check preset in Ring Studio.'
+          : compareVersions(scan.version, release.version) === 0
+            ? 'The display advertises the expected version ' + scan.version + '.'
+            : 'The display advertises ' +
+              scan.version +
+              '. Expected ' +
+              release.version +
+              '. Do not retry automatically.',
     );
     return;
   }
@@ -438,20 +473,54 @@ action('check', async () => {
   displayRelease();
 });
 function displayRelease() {
-  text('buildLabel', release.p2 ? 'P2 beta' : 'Firmware');
+  text('buildLabel', release.p2 ? 'P2 beta' : release.personal ? 'My firmware' : 'Firmware');
   text('latest', release.version);
   if (!scannedId) $('candidate').value = release.version;
   text('notes', release.notes || '');
   text('policy', release.enabled ? '' : 'This provider has paused installation.');
   show('package', release.enabled);
   if (release.enabled) {
-    text('host', localBundle ? 'Local file' : 'Download host · ' + new URL(release.url).host);
+    text(
+      'host',
+      release.personal
+        ? $('customName').textContent
+        : localBundle
+          ? 'Local file'
+          : 'Download host · ' + new URL(release.url).host,
+    );
     text('hash', release.hash);
   }
   compare();
   message('');
   $('release').scrollIntoView({ block: 'nearest' });
 }
+function chooseSource() {
+  const own = $('customSource').value === 'personal';
+  show('personalSource', own);
+  show('builtInSource', !own);
+  $('customFile').value = $('customHash').value = '';
+  text('customName', '');
+  resetProvider();
+}
+$('customSource').onchange = chooseSource;
+$('pickCustom').onclick = () => $('customFile').click();
+$('customFile').onchange = () => {
+  text('customName', $('customFile').files[0]?.name || '');
+  $('customHash').value = '';
+  resetProvider();
+};
+$('customHash').oninput = resetProvider;
+action('verifyCustom', async () => {
+  resetProvider();
+  const file = $('customFile').files[0];
+  if (!file || file.size > 2097152) throw Error('Choose a file up to 2 MiB.');
+  const pkg = await openPersonal(new Uint8Array(await file.arrayBuffer()), file.name, $('customHash').value);
+  checkCustomHistory(lastAttempt(), pkg.release);
+  release = pkg.release;
+  localBundle = pkg.bundle;
+  displayRelease();
+  await findBase();
+});
 action('loadDiagnostic', async () => {
   checkHistory(lastAttempt(), p2Hash);
   resetProvider();
@@ -515,7 +584,7 @@ function guardCustom() {
     !eligible(release, current())
   )
     throw Error('Use a visible Chrome tab and confirm the working tag before proceeding.');
-  checkHistory(lastAttempt(), release.patch || release.hash);
+  checkCustomHistory(lastAttempt(), release);
 }
 function channel(device) {
   if (!release.custom) return device;
@@ -621,17 +690,22 @@ action('download', async () => {
   if (!localBundle) await loadBytes(await downloadBytes(release), release);
 
   if (release.custom) {
-    checkHistory(lastAttempt(), release.patch || release.hash);
-    const base = $('baseZip').files[0] || providerBase;
-    if (!base || base.size > 2097152) throw Error('Choose the original 1.0.30 ZIP.');
-    if ($('pin').value !== $('repeat').value) throw Error('PINs do not match.');
-    const built = await personalize(
-      localBundle.delta,
-      new Uint8Array(await base.arrayBuffer()),
-      $('pin').value,
-    );
-    release = { ...release, ...built.release };
-    bundle = built.bundle;
+    checkCustomHistory(lastAttempt(), release);
+    if (release.finished) {
+      bundle = localBundle;
+    } else {
+      const base = $('baseZip').files[0] || providerBase;
+      if (!base || base.size > 2097152) throw Error('Choose the original 1.0.30 ZIP.');
+      if ($('pin').value !== $('repeat').value) throw Error('PINs do not match.');
+      const built = await personalize(
+        localBundle.delta,
+        new Uint8Array(await base.arrayBuffer()),
+        $('pin').value,
+        release.personal,
+      );
+      release = { ...release, ...built.release };
+      bundle = built.bundle;
+    }
     clearPin();
     show('pairing', false);
     setPower(null);
@@ -729,7 +803,11 @@ async function inspect() {
     await preflight(channel(selected), bundle.init.length, report, bundle.image.length);
     if (gone) throw new Error('Disconnected during preflight.');
     link = selected;
-    const target = release.p2 ? 'Install P2 beta' : 'Install ' + release.version;
+    const target = release.p2
+      ? 'Install P2 beta'
+      : release.personal
+        ? 'Install my firmware'
+        : 'Install ' + release.version;
     text('target', target);
     text('start', target);
     show('install', true);
@@ -837,9 +915,11 @@ action('start', async () => {
     acknowledged = true;
 
     message(
-      release.p2
-        ? 'Transfer acknowledged. Wait for normal startup, then open Ring Studio and check your tag.'
-        : 'Transfer acknowledged. Wait for startup, then check the advertised version. Expected ' +
+      release.personal
+        ? 'Transfer acknowledged. Check normal startup and locator alerts before use.'
+        : release.p2
+          ? 'Transfer acknowledged. Wait for normal startup, then open Ring Studio and check your tag.'
+          : 'Transfer acknowledged. Wait for startup, then check the advertised version. Expected ' +
             release.version +
             '.',
     );
@@ -862,7 +942,7 @@ action('start', async () => {
     link = null;
     await selected.close();
     await lock?.release().catch(() => {});
-    show('openRing', release.custom && acknowledged);
+    show('openRing', release.p2 && acknowledged);
   }
 });
 refresh();

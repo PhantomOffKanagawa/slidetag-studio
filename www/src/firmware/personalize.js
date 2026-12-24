@@ -62,11 +62,49 @@ function archive(image, init, manifest) {
   ]);
   return new Blob([...chunks, ...directory, end]).arrayBuffer().then((b) => new Uint8Array(b));
 }
-export async function personalize(delta, stock, pin) {
+export function parsePersonalPatch(delta) {
+  let p;
+  try {
+    p = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(delta));
+  } catch {}
+  const pointer = (n) => Number.isInteger(n) && n >= 448516;
+  if (
+    p?.format !== 'slidetag-pin-1' ||
+    p.revision !== 1 ||
+    p.model !== 'T015D004' ||
+    p.version !== version ||
+    p.base !== '947e679d4e7b4fd534a8217b14e86c7b5e34a9df01b04bcc5243822df02211bc' ||
+    ![p.init, p.target].every((v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) ||
+    typeof p.extension !== 'string' ||
+    p.extension.length > 65536 ||
+    !Array.isArray(p.changes) ||
+    !p.changes.every(
+      (pair) =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        Number.isInteger(pair[0]) &&
+        pair[0] >= 0 &&
+        pair[0] < 448516 &&
+        Number.isInteger(pair[1]) &&
+        pair[1] >= 0 &&
+        pair[1] < 256,
+    ) ||
+    !Array.isArray(p.copies) ||
+    p.copies.length !== 2 ||
+    !p.copies.every(pointer) ||
+    !pointer(p.slot)
+  )
+    throw Error('Expected a SlideTag PIN v1 patch for T015D004 1.0.30.');
+  const size = 448516 + atob(p.extension).length;
+  if (size > 0x72000 || p.slot + 178 > size || p.copies.some((n) => n + 196 > size))
+    throw Error('Patch extends outside the supported application area.');
+  return p;
+}
+export async function personalize(delta, stock, pin, personalHash) {
   const patchId = await digest(delta);
-  if (patchId !== p2Hash) throw Error('Unrecognized PIN firmware patch.');
+  if (patchId !== p2Hash && patchId !== personalHash) throw Error('Unrecognized PIN firmware patch.');
   if ((await digest(stock)) !== stockZip) throw Error('Choose the original T015D004 1.0.30 update ZIP.');
-  const patch = JSON.parse(new TextDecoder().decode(delta));
+  const patch = parsePersonalPatch(delta);
   const {
     image: base,
     init,
@@ -90,7 +128,7 @@ export async function personalize(delta, stock, pin) {
     patch.slot + 178 > image.length ||
     image.subarray(patch.slot, patch.slot + 178).some(Boolean)
   )
-    throw Error('Blank release template differs from SDK reference.');
+    throw Error('Built image differs from the patch template.');
   const config = await provision(pin);
   image.set(config, patch.slot);
   config.fill(0);
@@ -101,7 +139,7 @@ export async function personalize(delta, stock, pin) {
     enabled: true,
     custom: true,
     patch: patchId,
-    p2: true,
+    p2: patchId === p2Hash,
     hash: await digest(zip),
   };
   const verified = await verifyPackage(zip, release);

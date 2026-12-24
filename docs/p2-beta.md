@@ -85,3 +85,18 @@ the patch and base ZIP before building locally. The expected patch digest
 is `7cf6e0eb9a2b928fe0bc594ebbadecc7c425a8a8b2d2a4d1300d1faaa7559c40`.
 The original ZIP digest is
 `0eebac0fc236960f74d940abfe371317cd2dcafb5946da6be21b7e12fd24248e`.
+
+## Personal builds
+
+The default **Custom ringtones · P2 beta** option loads the pinned Studio
+patch. Select **My firmware** only for a trusted personal T015D004 build.
+Choose a finished 1.0.30 OTA ZIP or a SlideTag PIN v1 `.stpin` for the exact
+stock 1.0.30 base. Paste the file's SHA-256 from your build output and tap
+**Verify my firmware**. A ZIP is already complete. A patch needs the stock
+ZIP and a new PIN. Installation always requires separate confirmation.
+
+File checks can detect corruption and incompatible package layouts. They
+cannot confirm a custom image will boot, preserve keys or keep locator and
+unwanted-tracking alerts working. The first-install restrictions still apply.
+Switching sites also switches browser history. Never reinstall just because
+a different site has no record of your earlier transfer.

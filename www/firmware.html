@@ -22,6 +22,12 @@
         margin-bottom: 16px;
         overflow-wrap: anywhere;
       }
+      #builtInSource, #personalSource {
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      #customSource {color-scheme:dark;}
       h2,
       p,
       pre {
@@ -132,7 +138,23 @@
       </header>
       <main class="v2-scroll">
         <section class="v2-card" id="rings">
-          <h2>Custom ringtones · P2 beta</h2>
+          <h2>Custom firmware</h2>
+          <label for="customSource">Choose your firmware</label>
+          <select autocomplete="off" id="customSource" class="v2-input">
+            <option value="p2">Custom ringtones · P2 beta</option>
+            <option value="personal">My firmware · ZIP or .stpin</option>
+          </select>
+          <div id="personalSource" hidden>
+            <p class="warn">Use only a build you trust for a stock MS01 on 1.0.30. A bad build can disable the tag or its safety alerts. Recovery is unverified.</p>
+            <p class="v2-note">A finished ZIP needs no patch. A PIN v1 .stpin uses the original 1.0.30 ZIP and a new PIN. Files stay in your browser.</p>
+            <button class="v2-tonal" id="pickCustom">Choose my firmware</button>
+            <input type="file" hidden id="customFile" accept=".zip,.stpin"/>
+            <p class="v2-note" id="customName" role="status"></p>
+            <label for="customHash">SHA-256 from your build</label>
+            <input id="customHash" class="v2-input" placeholder="Paste the 64-digit file hash" autocomplete="off" autocapitalize="none" spellcheck="false"/>
+            <button class="v2-cta" id="verifyCustom" disabled>Verify my firmware</button>
+          </div>
+          <div id="builtInSource">
           <p class="v2-note">
             For SlideTag MS01 (T015D004) on stock 1.0.30. Use Chrome on Android. Enter a trusted
             <a href="#provider">provider URL</a> below before setup to fetch the original 1.0.30 ZIP
@@ -155,6 +177,7 @@
             </p>
           </details>
           <button class="v2-cta" id="loadDiagnostic">Set up P2 beta</button>
+          </div>
           <a class="v2-link" href="ring.html">Already installed? Open Ring Studio →</a>
         </section>
         <section class="v2-card">
@@ -196,7 +219,7 @@
             <p id="batteryHelp" class="v2-note"></p>
             <button id="checkBattery" class="v2-tonal" disabled>Check battery</button>
           </div>
-          <h2>Other updates</h2>
+          <h2>Firmware provider</h2>
           <label id="providerLabel" for="provider">Update provider or GitHub URL</label>
           <input
             id="provider"
@@ -217,9 +240,9 @@
           >
           <button id="check" disabled class="v2-cta">Check for updates</button>
 
-          <button class="v2-tonal" id="openFile">Choose firmware file</button>
+          <button class="v2-tonal" id="openFile">Choose stock ZIP or release file</button>
           <input type="file" id="firmwareFile" hidden />
-          <p class="v2-note">Choose a .stpin patch or a verified SlideTag ZIP. Files stay on this device.</p>
+          <p class="v2-note">Use this for stock or checked provider files. For a personal build, choose My firmware above.</p>
           <button id="forget" class="v2-link" hidden>Forget provider</button>
         </section>
         <section class="v2-card" id="release" hidden>
@@ -239,7 +262,7 @@
           >
           <div id="pairing" hidden>
             <p class="warn">
-              Tested on one tag. An update can permanently disable yours. No recovery path has been verified.
+              The built-in P2 release was tested on one tag. An update can permanently disable yours. No recovery path has been verified.
               Install privately and choose a unique PIN you don’t use elsewhere.
             </p>
             <p id="baseStatus" class="v2-note" role="status" hidden></p>
@@ -282,12 +305,12 @@
           <h2>Prepare your tag</h2>
           <div id="personal" hidden>
             <p class="warn">
-              The PIN build keeps version 1.0.30. Connected notes can increase battery use. All locator alerts
+              This custom build keeps version 1.0.30. Connected notes can increase battery use. All locator alerts
               share the song. A failed update could leave the tag unusable.
             </p>
             <label class="tick"
               ><input type="checkbox" id="working" />My tag runs stock 1.0.30, starts normally and has no
-              previous custom installation. I accept the risk of installing experimental PIN firmware.</label
+              previous custom installation. I accept the risk of installing custom firmware.</label
             >
           </div>
           <button id="archive" class="v2-ghost">Save verified update ZIP</button>

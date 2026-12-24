@@ -34,3 +34,40 @@ test('First install needs no previous beta, accepts only 1.0.30 and stops after 
   assert.throws(() => checkHistory({ phase: 'execute pending' }, p2Hash));
   assert.throws(() => checkHistory(null, 'foreign'));
 });
+
+test('Personal import is explicit, bound to the build hash and retains first-install checks', async () => {
+  const { openPersonal, checkCustomHistory } = await import('../www/src/firmware/packages.js');
+  const { digest } = await import('../www/src/firmware/personalize.js');
+  const patch = new TextEncoder().encode(
+    JSON.stringify(JSON.parse(new TextDecoder().decode(bytes())), null, 2),
+  );
+  const hash = await digest(patch);
+  await assert.rejects(openPackage(patch), /Unknown/);
+  await assert.rejects(openPersonal(patch, 'personal.stpin', p2Hash), /mismatch/);
+  await assert.rejects(openPersonal(patch, 'personal.zip', hash), /ZIP/);
+  const { release } = await openPersonal(patch, 'personal.stpin', hash.toUpperCase());
+  assert.equal(eligible(release, '1.0.30'), false);
+  const built = { ...release, patch: hash };
+  assert.equal(eligible(built, '1.0.30'), true);
+  assert.equal(eligible(built, '1.0.29'), false);
+  assert.equal(eligible({ ...built, patch: p2Hash }, '1.0.30'), false);
+  assert.throws(() => checkCustomHistory({ patch: p2Hash }, built), /already attempted/);
+  assert.throws(() => checkCustomHistory({ phase: 'execute pending' }, built), /previous/);
+  await assert.rejects(personalize(patch, new Uint8Array(1), '1234'), /Unrecognized/);
+});
+test('A matching file digest cannot override model, bounds or patch format checks', async () => {
+  const { openPersonal } = await import('../www/src/firmware/packages.js');
+  const { digest } = await import('../www/src/firmware/personalize.js');
+  const template = JSON.parse(new TextDecoder().decode(bytes()));
+  for (const change of [
+    { model: 'other' },
+    { version: '1.0.31' },
+    { slot: 999999 },
+    { copies: [10, 11] },
+    { changes: [[-2, 5]] },
+    { revision: 2 },
+  ]) {
+    const patch = new TextEncoder().encode(JSON.stringify({ ...template, ...change }));
+    await assert.rejects(openPersonal(patch, 'test.stpin', await digest(patch)), /PIN v1|outside/);
+  }
+});

@@ -1,6 +1,6 @@
 import { p2Hash } from './p2.js';
 import { verifyPackage, compareVersions, checkProvider, downloadRelease } from './provider.js';
-import { digest, stockZip } from './personalize.js';
+import { digest, stockZip, crc16, parsePersonalPatch } from './personalize.js';
 const stock = {
   [stockZip]: '1.0.30',
   fb85dbe12ed9db515ae8985892cf5a58b54f72419e397d5a6a7eb377a6f87580: '1.0.29',
@@ -20,6 +20,14 @@ export function classify(release) {
 }
 export function eligible(release, current) {
   if (!release?.enabled || !current) return false;
+  if (release.personal)
+    return (
+      release.custom === true &&
+      current === '1.0.30' &&
+      release.version === current &&
+      release.patch === release.personal &&
+      /^[0-9a-f]{64}$/.test(release.personal)
+    );
   return release.custom
     ? release.p2 === true && release.patch === p2Hash && current === '1.0.30'
     : compareVersions(release.version, current) > 0;
@@ -40,8 +48,50 @@ export async function openPackage(bytes, expected) {
   if (release.custom) return { release, bundle: { delta: bytes } };
   return { release, bundle: { ...(await verifyPackage(bytes, release)), zip: bytes } };
 }
+// Personal files are opt-in only. A provider response cannot select this route.
+export async function openPersonal(bytes, filename, expected) {
+  if (!bytes.length || bytes.length > 2097152) throw Error('Choose a file up to 2 MiB.');
+  const hash = await digest(bytes);
+  if (hash !== expected.trim().toLowerCase())
+    throw Error('SHA-256 mismatch. Check the digest from your build.');
+  if (stock[hash]) throw Error('This is stock firmware. Use the stock update controls.');
+  const release = {
+    custom: true,
+    personal: hash,
+    enabled: true,
+    version: '1.0.30',
+    hash,
+    notes:
+      'Personal firmware. Verify its source and test results. File checks cannot establish that it will boot or preserve locator alerts.',
+  };
+  if (/\.stpin$/i.test(filename)) {
+    if (hash === p2Hash) return openPackage(bytes);
+    parsePersonalPatch(bytes);
+    return { release, bundle: { delta: bytes } };
+  }
+  if (!/\.zip$/i.test(filename)) throw Error('Choose a .stpin or .zip file.');
+  const bundle = { ...(await verifyPackage(bytes, release)), zip: bytes };
+  const { image, init } = bundle;
+  const imageHash = await digest(image);
+  if (
+    image.length > 0x72000 ||
+    imageHash === '0395521a43ccf0d602e595cf8661af58fa49097206567a2e1cbb089cf3bda7d0' ||
+    imageHash === '947e679d4e7b4fd534a8217b14e86c7b5e34a9df01b04bcc5243822df02211bc' ||
+    new DataView(init.buffer, init.byteOffset).getUint16(14, true) !== crc16(image)
+  )
+    throw Error('Choose a finished custom R30 application with a valid image CRC.');
+  return { release: { ...release, finished: true, patch: hash }, bundle };
+}
 export function checkHistory(prior, target = p2Hash) {
   if (target !== p2Hash) throw Error('Unrecognized custom update.');
+  checkPrior(prior);
+}
+export function checkCustomHistory(prior, release) {
+  if (!release.personal) return checkHistory(prior, release.patch || release.hash);
+  if ((release.patch || release.hash) !== release.personal) throw Error('Personal file changed.');
+  checkPrior(prior);
+}
+function checkPrior(prior) {
   if (!prior) return;
   if (prior.patch)
     throw Error(
@@ -49,7 +99,7 @@ export function checkHistory(prior, target = p2Hash) {
     );
   if (prior.phase === 'prepared') return;
   if (prior.phase !== 'execute acknowledged')
-    throw Error('Review the previous transfer before installing P2.');
+    throw Error('Review the previous transfer before installing custom firmware.');
   const complete = (part) =>
     part?.length > 0 &&
     part.submitted === part.length &&
