@@ -1,12 +1,12 @@
 import { isValidPin } from './pin.js';
-import { encodeScore, serviceId, connectSong } from './client.js';
-import { arrangeTimed, eventNotes, serializeNotes, midiSongs, timedPulses } from './score.js';
+import { library, asTone } from './library.js';
+import { serviceId, connectSong } from './client.js';
+import { arrangeTimed, eventNotes, serializeNotes, pitch, frequency, label, timedPulses } from './score.js';
 import { waveform, scoreTiming } from './preview.js';
 
 import { piano } from './roll.js';
 const field = (id) => document.getElementById(id);
-const choice = field('choice'),
-  audio = field('audio'),
+const audio = field('audio'),
   result = field('result'),
   progress = field('progress');
 const allowed = new Set();
@@ -39,212 +39,247 @@ function receipts(device) {
 }
 let probedDevice;
 const controls = Array.from(document.querySelectorAll('[data-action]'));
-const bookmark = 'slidetag.ring.selection.v1';
-let selected = null,
-  favorite = null,
-  busy = false,
-  connection = null,
-  pageGeneration = 0;
-let pendingEdit = false,
-  fit = true,
-  melody = true;
-const loadRoll = piano(
-  (obj) => show(normalized('My edit', obj), true),
-  () => {
-    pendingEdit = true;
-    audio.pause();
-    report('Choose Use edit to send this melody.');
-    update();
-  },
-);
 const supported =
   window.isSecureContext && Boolean(navigator.bluetooth?.requestDevice && crypto.subtle && navigator.locks);
+let selected = null,
+  busy = false,
+  connection = null,
+  pageGeneration = 0,
+  fit = false,
+  notes = [],
+  dirty = false,
+  tagPreview = false,
+  clipLength = 0,
+  first = 0,
+  raf;
+const needsSong = (action) => ['set', 'check', 'p2-save'].includes(action);
+const validPin = () => isValidPin(field('pin').value);
 function report(text, tone = '') {
   result.dataset.tone = tone;
   result.textContent = text;
 }
-const needsSong = (action) => ['set', 'check', 'p2-save'].includes(action);
+function notice(text, error = false) {
+  field('storage').textContent = text;
+  if (error) field('storage').scrollIntoView({ block: 'nearest' });
+  field('storage').dataset.error = String(error);
+}
 function update() {
   for (const button of controls) {
+    const action = button.dataset.action;
     button.disabled =
       busy ||
       !validPin() ||
       !supported ||
-      (needsSong(button.dataset.action) && (!selected || pendingEdit || !fit)) ||
-      (button.dataset.action.startsWith('p2-') && !allowed.has(button.dataset.action));
+      (needsSong(action) && (!selected || !fit)) ||
+      (action.startsWith('p2-') && !allowed.has(action));
   }
-  for (const f of ['file', 'pin', 'choice', 'voice', 'intro', 'rest']) field(f).disabled = busy;
-  field('rest').disabled = busy || pendingEdit || !selected;
-  field('editor').inert = busy;
-  field('advanced').inert = busy;
-  field('remember').disabled = busy || !selected || pendingEdit;
-  field('forget').disabled = busy || !favorite;
-  field('clear').disabled = busy;
-}
-function validPin() {
-  return isValidPin(field('pin').value);
+  field('pin').disabled = field('clear').disabled = field('workspace').inert = busy;
+  for (const id of ['remember', 'midOut', 'export', 'share']) field(id).disabled = !selected;
+  field('play').disabled = !selected;
+  field('quickPlay').disabled = busy || !selected;
+  field('ring').disabled = !fit;
 }
 field('pin').oninput = update;
-function normalized(name, obj) {
-  encodeScore(obj);
-  const title = String(name || 'Imported tune')
-    .trim()
-    .slice(0, 80);
-  return { name: title || 'Imported tune', events: obj.events, format: 'tone-v1' };
-}
-function describe() {
-  field('storage').textContent = favorite
-    ? 'Saved in this browser · ' + favorite.name
-    : 'Remember stores the song and playback settings in this browser.';
-}
-function preview() {
-  if (!selected) return;
-  const intro = field('intro').checked;
-  const timing = scoreTiming(selected.events);
-  let pulses,
-    reason = '';
-  try {
-    if (selected.events.length > 127) throw Error('Use up to 127 events.');
-    pulses = timedPulses(arrangeTimed(selected.events, intro));
-  } catch (e) {
-    reason = e.message;
-  }
-  fit = !reason;
-  if (!pulses) melody = true;
-  field('ring').disabled = !pulses;
-  field('natural').setAttribute('aria-pressed', String(melody));
-  field('ring').setAttribute('aria-pressed', String(!melody));
-  field('preview').textContent = melody ? 'Melody preview' : '12 s ring preview';
-  field('fit').dataset.error = String(!fit);
-  field('fit').textContent =
-    reason ||
-    (timing.seconds + (intro ? 2 : 0) > 12
-      ? 'The 12 s ring will end before this song finishes.'
-      : 'Short songs repeat until the ring ends.');
+function stop() {
   audio.pause();
-  audio.src = melody ? waveform(timing.pulses, timing.seconds * 32768) : waveform(pulses, 12 * 32768);
-  update();
+  cancelAnimationFrame(raf);
+  field('play').textContent = '▶ Play';
+  field('clock').textContent = '0.0s';
+  roll.cursor(-1);
 }
-field('ring').onclick = () => {
-  melody = false;
-  preview();
-};
-field('natural').onclick = () => {
-  melody = true;
-  preview();
-};
-field('rest').onchange = () => {
-  try {
-    const ms = field('rest').valueAsNumber;
-    if (!Number.isInteger(ms) || ms < 0 || ms > 1700 || (ms > 0 && ms < 10))
-      throw Error('Use 0 or 10–1700 ms.');
-    const { notes } = eventNotes(selected.events);
-    const events = serializeNotes(notes, notes.at(-1).end + ms);
-    melody = false;
-    show(normalized(selected.name, { format: 'tone-v1', events }));
-  } catch (e) {
-    report(e.message, 'warning');
-    field('rest').value = tail(selected.events);
-  }
-};
-function tail(events) {
-  const { notes, length } = eventNotes(events);
-  return length - notes.at(-1).end;
+const roll = piano((list) => {
+  notes = list;
+  dirty = true;
+  notice('');
+  refresh();
+});
+function scale() {
+  return Number(field('speed').value) / 100;
 }
-field('intro').onchange = () => {
-  melody = false;
-  preview();
-};
-function show(track, keep = false) {
-  audio.pause();
-  if (track === undefined) throw Error('Choose a song first.');
-  choice.hidden = false;
-  choice.textContent = track.name;
-  audio.hidden = false;
-  selected = track;
-  field('rest').value = tail(track.events);
-  const notes = track.events.filter((e) => e[0]).length;
-  const timing = scoreTiming(track.events);
-  field('stats').textContent = notes + ' notes · ' + timing.seconds.toFixed(1) + ' s input';
-  pendingEdit = false;
-  loadRoll(track.events, keep);
-  preview();
-  report(supported ? '' : 'Web Bluetooth is unavailable here. You can still listen and save a song.');
-  update();
+function cursor() {
+  const ms = audio.currentTime * 1000,
+    intro = tagPreview && field('intro').checked ? 2000 : 0;
+  const cycle = clipLength + intro;
+  const phase = tagPreview && cycle ? ms % cycle : ms;
+  roll.cursor(phase < intro ? -1 : first + (phase - intro) * scale());
+  field('clock').textContent = (ms / 1000).toFixed(1) + 's';
+  if (!audio.paused) raf = requestAnimationFrame(cursor);
 }
-let voices = [];
-field('voice').onchange = () => show(voices[Number(field('voice').value)]);
-field('file').onchange = async (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f || busy) return;
-  busy = true;
-  update();
-  try {
-    field('voice').hidden = field('imported').hidden = true;
-    if (/\.mid(i)?$/i.test(f.name)) {
-      if (f.size > 1048576) throw Error('Choose a MIDI file up to 1 MB.');
-      voices = midiSongs(new Uint8Array(await f.arrayBuffer()));
-      field('voice').replaceChildren(...voices.map((t, i) => new Option(t.name, i)));
-      field('voice').hidden = false;
-      field('imported').hidden = false;
-      field('imported').textContent =
-        'MIDI · Choose a track. Uses its top voice, folding pitches into range and taking up to 29 notes or 16 s.';
-      show(voices[0]);
-      return;
-    }
-    if (f.size > 16384) throw Error('Choose a tone-v1 JSON file up to 16 KiB.');
-    const input = JSON.parse(await f.text());
-    show(normalized(f.name.replace(/\.json$/i, ''), input));
-  } catch (error) {
-    selected = null;
-    loadRoll([]);
-    choice.hidden = audio.hidden = true;
+audio.onended = stop;
+field('quickPlay').onclick = () => field('play').click();
+audio.addEventListener('play', () => (field('quickPlay').textContent = 'Pause'));
+audio.addEventListener('pause', () => (field('quickPlay').textContent = '▶ Preview'));
+field('play').onclick = async () => {
+  if (!audio.paused) {
     audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-    field('stats').textContent = 'No song selected';
-    field('preview').textContent = '';
-    report(
-      /\.mid(i)?$/i.test(f.name)
-        ? error.message
-        : 'Choose a valid tone-v1 JSON file up to 16 KiB with 1–29 notes and up to 16 seconds.',
-      'warning',
-    );
-  } finally {
-    busy = false;
-    update();
+    field('play').textContent = '▶ Play';
+    cancelAnimationFrame(raf);
+    return;
+  }
+  try {
+    if (!audio.getAttribute('src')) {
+      const timing = scoreTiming(selected.events);
+      audio.src = tagPreview
+        ? waveform(timedPulses(arrangeTimed(selected.events, selected.intro)), (12000 * 32768) / 1000)
+        : waveform(timing.pulses, timing.seconds * 32768);
+    }
+    await audio.play();
+    field('play').textContent = 'Pause';
+    cursor();
+  } catch {
+    notice('Preview unavailable. Check the selected notes.', true);
   }
 };
-field('remember').onclick = () => {
-  if (!selected) return;
+field('rewind').onclick = () => {
+  audio.currentTime = 0;
+  cancelAnimationFrame(raf);
+  cursor();
+};
+field('loop').onclick = () => {
+  audio.loop = !audio.loop;
+  field('loop').setAttribute('aria-pressed', audio.loop);
+};
+function refresh() {
+  stop();
+  audio.removeAttribute('src');
+  audio.load();
+  selected = null;
+  fit = false;
+  const speed = scale(),
+    pause = Number(field('rest').value),
+    intro = field('intro').checked;
+  const introMs = intro ? 2000 : 0;
+  first = notes[0]?.at || 0;
+  const list = notes.map((n) => ({
+    hz: n.hz,
+    at: Math.round((n.at - first) / speed),
+    end: Math.round((n.end - first) / speed),
+  }));
+  clipLength = list.length ? list.at(-1).end + pause : 0;
+  const duration = clipLength + (list.length ? introMs : 0);
+  const keys = notes.map((n) => pitch(n.hz));
+  field('gap').textContent = (pause / 1000).toFixed(2) + 's';
+  field('rate').textContent = speed.toFixed(2) + '×';
+  field('budget').value = Math.min(duration, 12000);
+  field('budget').classList.toggle('over', duration > 12000);
+  field('range').textContent = keys.length ? label(Math.min(...keys)) + ' – ' + label(Math.max(...keys)) : '';
+  roll.limit(first + (12000 - introMs) * speed);
+  let info = 'Draw a note or import MIDI, JSON or ZIP. Pinch to zoom.';
+  let count = list.length;
+  if (list.length)
+    try {
+      const events = serializeNotes(list, clipLength);
+      count = events.filter((e) => e[0]).length;
+      const obj = asTone({ name: field('name').value, intro, format: 'tone-v1', events }, 'Untitled ring');
+      selected = obj;
+      arrangeTimed(events, intro);
+      fit = true;
+      info =
+        duration > 12000
+          ? 'Amber notes extend past the 12-second ring. Speed up or trim the end.'
+          : duration < 12000
+            ? 'Fits the tag. Short rings repeat for up to 12 seconds.'
+            : 'Fits the 12-second ring.';
+    } catch (e) {
+      info = e.message;
+    }
+  field('stats').textContent = count + '/29 notes · ' + (duration / 1000).toFixed(2) + '/12s';
+  field('fit').textContent = info;
+  field('fit').dataset.error = String(notes.length > 0 && (!fit || duration > 12000));
+  if (!fit) tagPreview = false;
+  field('ring').setAttribute('aria-pressed', tagPreview);
+  field('natural').setAttribute('aria-pressed', !tagPreview);
+  update();
+}
+function load(item) {
+  if (
+    dirty &&
+    notes.length &&
+    !confirm('Replace the current edit? Save to your library first to keep a copy.')
+  )
+    return false;
+  const data = eventNotes(item?.events || []);
+  notes = data.notes;
+  dirty = false;
+  field('rest').max = Math.max(1700, data.length - (notes.at(-1)?.end || 0));
+  field('rest').value = data.length - (notes.at(-1)?.end || 0);
+  field('speed').value = 100;
+  field('intro').checked = !!item?.intro;
+  field('name').value = item?.name || '';
+  roll.load(notes);
+  notice('');
+  refresh();
+  return true;
+}
+function current() {
+  if (!selected) throw Error('Choose a valid selection first.');
+  return asTone({ ...selected, name: field('name').value }, 'Untitled ring');
+}
+const resetLibrary = library({
+  open: load,
+  current,
+  stop,
+  notify: (msg, error) => {
+    if (!error && msg.startsWith('Saved ')) dirty = false;
+    notice(msg, error);
+  },
+});
+field('new').onclick = () => {
+  if (load(null)) resetLibrary();
+};
+field('name').oninput = () => {
+  dirty = true;
+  if (selected) selected.name = field('name').value.trim() || 'Untitled ring';
+};
+for (const id of ['speed', 'rest', 'intro'])
+  field(id).oninput = () => {
+    dirty = true;
+    refresh();
+  };
+for (const id of ['natural', 'ring'])
+  field(id).onclick = () => {
+    tagPreview = id === 'ring';
+    refresh();
+  };
+for (const id of ['lower', 'higher'])
+  field(id).onclick = () => {
+    const delta = id === 'higher' ? 1 : -1;
+    if (notes.some((n) => pitch(n.hz) + delta < 56 || pitch(n.hz) + delta > 107))
+      return notice('The next semitone is outside the tag range.', true);
+    roll.transform((n) => ({ ...n, hz: frequency(pitch(n.hz) + delta) }));
+  };
+function rememberTag(device, action) {
   try {
+    const key = 'slidetag.ring.last.' + device.id;
+    const verb =
+      action === 'set'
+        ? 'Tried'
+        : action === 'p2-save'
+          ? 'Saved'
+          : action === 'restore'
+            ? 'Tried preset'
+            : 'Cleared';
     localStorage.setItem(
-      bookmark,
-      JSON.stringify({
-        name: selected.name,
-        format: 'tone-v1',
-        events: selected.events,
-        intro: field('intro').checked,
-      }),
+      key,
+      JSON.stringify({ name: needsSong(action) ? selected.name : 'Stock ring', verb, date: Date.now() }),
     );
-    favorite = selected;
-    describe();
-  } catch {
-    field('storage').textContent = 'This browser cannot save the song. Keep the original notes file.';
-  }
-  update();
-};
-field('forget').onclick = () => {
+    showHistory();
+  } catch {}
+}
+function showHistory() {
   try {
-    localStorage.removeItem(bookmark);
-    favorite = null;
-    describe();
-  } catch {
-    field('storage').textContent = 'This browser did not allow removal.';
-  }
-  update();
-};
+    const recent = Object.keys(localStorage)
+      .filter((k) => k.startsWith('slidetag.ring.last.'))
+      .map((k) => ({ ...JSON.parse(localStorage.getItem(k)), tag: k.slice(-5) }))
+      .sort((a, b) => b.date - a.date);
+    field('history').textContent = recent
+      .slice(0, 5)
+      .map(
+        (o) => o.verb + ' · ' + o.name + ' · MS01 ' + o.tag + ' · ' + new Date(o.date).toLocaleDateString(),
+      )
+      .join('\n');
+  } catch {}
+}
 field('clear').onclick = () => {
   field('pin').value = '';
   update();
@@ -272,7 +307,7 @@ async function run(action) {
   };
   busy = true;
   update();
-  audio.pause();
+  stop();
   progress.hidden = true;
   notify('Choose the MS01 display. Close any other Bluetooth session.');
   try {
@@ -308,6 +343,7 @@ async function run(action) {
         },
       },
     );
+    if (['set', 'p2-save', 'p2-clear', 'restore'].includes(action)) rememberTag(device, action);
     if (probing) {
       const [a, b] = answer.blank;
       const p2Layout =
@@ -411,23 +447,10 @@ addEventListener('pagehide', () => {
   audio.pause();
   update();
 });
-try {
-  const saved = JSON.parse(localStorage.getItem(bookmark));
-  if (saved) {
-    favorite = normalized(saved.name, saved);
-    field('intro').checked = saved.intro === true;
-  }
-} catch {}
-describe();
-if (favorite) show(favorite);
-else {
-  loadRoll([]);
-  field('stats').textContent = 'No ring selected';
-  field('preview').textContent = '';
-  report(
-    supported
-      ? 'Choose a ring to try, or check storage with your PIN.'
-      : 'Use Android Chrome for Bluetooth. You can edit and export here.',
-  );
-  update();
-}
+load(null);
+showHistory();
+report(
+  supported
+    ? 'Enter your PIN to check tag storage.'
+    : 'Use Android Chrome for Bluetooth. You can edit and export here.',
+);

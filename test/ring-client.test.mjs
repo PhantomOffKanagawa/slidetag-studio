@@ -11,17 +11,7 @@ const key = '0042',
   salt = crypto.getRandomValues(new Uint8Array(16)),
   w = await pinScalar(key, salt);
 let bytes;
-const score = {
-  format: 'tone-v1',
-  events: [
-    [523, 120],
-    [0, 80],
-    [698, 100],
-    [784, 500],
-    [932, 320],
-    [0, 70],
-  ],
-};
+const score = JSON.parse(readFileSync(new URL('./fixtures/ring-input.json', import.meta.url), 'utf8'));
 const signature = (op, nonce, body = Buffer.alloc(0)) =>
   createHmac('sha256', bytes)
     .update('SlideTag/R30/song/v2')

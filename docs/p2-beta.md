@@ -47,8 +47,13 @@ these audible and check playback. Longer sounds can use more battery.
 
 ## Change your ring
 
-1. Open **Your tags → Ring Studio**. Choose **Import** or **Draw or edit
-   notes**. Use up to 29 notes. Tap **Use edit** after drawing.
+1. Open **Your tags → Ring Studio**. Draw on the grid or use **Import**.
+   For MIDI, choose a track and tap the overview to move the suggested section.
+   Pinch or use **+** and **−** to zoom. Drag the green start or gold end,
+   or move either by one note. Tap a time to bring that edge into view.
+   **Preview solo** plays the excerpt. Tap **Use section** to edit it.
+   Allow up to 29 notes in 16 seconds. The locator plays for 12 seconds
+   including the optional two-second intro. Use **Tag preview** to hear the timing.
 2. Enter your PIN and use **Try until restart**. This uses no permanent
    slot. Re-link your tracker if needed and test Ring and Stop.
 3. To keep it, tap **Check tag storage**, select the same MS01, then
@@ -60,7 +65,9 @@ these audible and check playback. Longer sounds can use more battery.
    can match the same ring. This identifies the ring, not the physical tag.
 5. Use **Check or reset → Clear saved ring** after checking storage to
    return to the stock ring. Clearing leaves old records on the tag.
-   **Remember song** stores a copy in the browser only.
+   **Save to my library** stores a copy in the current browser only.
+   Export a ZIP for backup before clearing site data. Import a ZIP of MIDI
+   and tone-v1 JSON files to browse the collection without connecting a tag.
 
 P2 has 14 single-use slots. A changed save or clear consumes one slot.
 The last slot is reserved for clearing, allowing up to 13 saves if you

@@ -19,88 +19,200 @@
       <header class="v2-bar pad">
         <a href="./#tags" class="v2-ib" aria-label="Back to Your tags">←</a>
         <h1>Ring Studio</h1>
-        <span class="v2-sec">P2 beta</span>
+        <button id="quickPlay" disabled>▶ Preview</button>
       </header>
       <main class="v2-scroll">
-        <section>
-          <div class="row">
-            <h2>Make a ringtone</h2>
-            <label class="file">Import<input id="file" type="file" accept=".mid,.midi,.json" /></label>
+        <section id="workspace">
+          <div class="row actions">
+            <label class="file"
+              >↑ Import<input id="file" type="file" multiple accept=".mid,.midi,.json,.zip"
+            /></label>
+            <button id="library">My library</button><button id="new" aria-label="New ringtone">＋ New</button>
           </div>
-          <p class="small">
-            Import your own MIDI or tone-v1 JSON file, or draw up to 29 notes below. Pick a clear, audible
-            ring.
-          </p>
-          <p id="choice" hidden></p>
-          <select id="voice" hidden aria-label="MIDI track"></select>
-          <p id="imported" class="small" hidden></p>
-          <div class="row"><span id="stats"></span><span id="preview"></span></div>
-          <audio hidden id="audio" controls preload="metadata" aria-label="Preview"></audio>
-          <p id="fit" role="status" class="small"></p>
-          <details id="editor">
-            <summary>Draw or edit notes</summary>
-            <p class="small">
-              Tap to add or select a note. Drag a note to move it, or drag across empty space to draw a longer
-              note.
-            </p>
-            <div class="tools">
-              <button id="listen">▶ Play edit</button><button id="undo">Undo</button
-              ><button id="clearRoll">New song</button>
+          <input id="name" maxlength="80" aria-label="Ringtone name" placeholder="Untitled ring" />
+          <div class="row"><strong id="stats"></strong><span id="range"></span></div>
+          <progress id="budget" max="12000" value="0" aria-label="12 second playback budget"></progress>
+          <div id="editor">
+            <div class="bar">
+              <button data-tool="draw" aria-pressed="true">Draw</button
+              ><button data-tool="select">Select</button><button data-tool="erase">Erase</button
+              ><button data-tool="pan">Pan</button> <button id="undo" aria-label="Undo">↶</button
+              ><button id="redo" aria-label="Redo">↷</button>
+              <button id="expand" aria-label="Toggle full screen">⛶</button>
             </div>
             <canvas
               id="roll"
-              aria-label="Melody grid. Higher pitches at the top, time from left to right."
+              aria-label="Piano roll. Drag across an empty row to draw. Drag a note edge to resize."
             ></canvas>
-            <input type="range" id="scroll" aria-label="Start beat" min="0" max="32" value="0" />
-            <div id="selection" hidden>
-              <strong id="noteLabel"></strong>
-              <div class="tools">
-                <button id="lower">Pitch −</button><button id="raise">Pitch +</button
-                ><button id="remove">Delete</button>
-              </div>
-              <div class="tools">
-                <button id="shorten">Shorter</button><button id="lengthen">Longer</button
-                ><button id="copy">Repeat</button>
-              </div>
+            <input
+              type="range"
+              id="scroll"
+              min="0"
+              max="12000"
+              step="1"
+              value="0"
+              aria-label="Timeline position"
+            />
+            <div class="bar" id="selected" hidden>
+              <button id="copy">Copy</button><button id="paste">Paste</button
+              ><button id="duplicate">Duplicate</button><button id="cutNotes">Delete</button>
             </div>
             <p id="draft" class="small" role="status"></p>
-            <div class="tools"><button id="down">Octave −</button><button id="up">Octave +</button></div>
-            <div class="tools">
-              <label>Tempo <input id="bpm" type="number" min="50" max="240" value="120" /> BPM</label>
-              <label
-                >Grid
-                <select id="snap">
-                  <option value="2">⅛</option>
-                  <option value="4" selected>1/16</option>
-                  <option value="3">Triplet</option>
-                </select></label
-              >
+            <div class="bar transport">
+              <button id="rewind" aria-label="Rewind">|◀</button>
+              <button class="primary" id="play">▶ Play</button
+              ><button id="loop" aria-pressed="false">Loop</button>
+              <output id="clock">0.0s</output>
+              <button id="out" aria-label="Zoom out">−</button><span id="zoomLabel"></span
+              ><button id="in" aria-label="Zoom in">+</button>
             </div>
-            <div class="grid">
-              <button id="export">Save JSON</button><button id="apply" class="primary">Use edit</button>
-            </div>
-          </details>
+            <audio id="audio" preload="metadata"></audio>
+          </div>
+          <p id="fit" role="status" class="small"></p>
+          <div class="grid">
+            <button id="natural" aria-pressed="true">Original</button
+            ><button id="ring" aria-pressed="false">Tag preview</button>
+          </div>
+          <label id="opening"><input type="checkbox" id="intro" /> Three opening beeps</label>
+          <label class="adjust"
+            >Loop pause<input type="range" id="rest" min="0" max="1700" step="1" value="0" /><output
+              id="gap"
+            ></output
+          ></label>
+          <label class="adjust"
+            >Speed<input id="speed" type="range" min="50" max="200" value="100" step="5" /><output
+              id="rate"
+            ></output
+          ></label>
           <details id="advanced">
-            <summary>Advanced settings</summary>
+            <summary>Grid &amp; pitch</summary>
             <div class="options">
               <div class="grid">
-                <button id="natural" aria-pressed="true">Melody</button
-                ><button id="ring" aria-pressed="false">On the tag</button>
+                <label>Grid BPM <input type="number" id="bpm" value="120" min="30" max="300" /></label>
+                <label
+                  >Snap<select id="snap">
+                    <option value="1">Quarter</option>
+                    <option value="2">Eighth</option>
+                    <option value="4" selected>Sixteenth</option>
+                    <option value="3">Triplet</option>
+                  </select></label
+                >
               </div>
-              <label id="opening"><input type="checkbox" id="intro" /> Three opening beeps</label>
-              <label id="restLabel"
-                >Loop pause
-                <input type="number" id="rest" min="0" max="1700" step="1" inputmode="numeric" /> ms</label
-              >
               <div class="grid">
-                <button id="remember">Remember song</button><button id="forget">Forget song</button>
+                <button id="down">View octave −</button><button id="up">View octave +</button>
               </div>
-              <p class="small" id="storage" role="status"></p>
+              <div class="bar">
+                <button id="lower">Pitch −1</button><button id="higher">Pitch +1</button
+                ><button id="allNotes">Select all</button>
+              </div>
+              <p class="small">
+                Drag either edge to resize. Use Select to group notes. Long-press a note to copy or delete it.
+                Paste adds the group at the end. Pinch to zoom and use two fingers to pan.
+              </p>
             </div>
           </details>
+          <button id="remember" class="primary">Save to my library</button>
+          <div class="bar">
+            <button id="export">JSON</button><button id="midOut">MIDI</button
+            ><button id="share">Share</button>
+          </div>
+          <p id="storage" class="small" role="status"></p>
+          <p id="history" class="small"></p>
         </section>
+        <dialog id="collection">
+          <div class="row">
+            <h2>My library</h2>
+            <button data-close>Close</button>
+          </div>
+          <div class="row libraryTools">
+            <input type="search" id="search" aria-label="Find a ring" placeholder="Search…" /><select
+              id="filter"
+              aria-label="Filter library"
+            >
+              <option value="recent">Recent</option>
+              <option value="stars">Favourites</option>
+              <option value="alpha">A to Z</option>
+            </select>
+          </div>
+          <button id="zip">Export results as ZIP</button>
+          <p id="libStatus" class="small" role="status"></p>
+          <div id="items"></div>
+          <p class="small">
+            Import multiple MIDI or JSON files, or a ZIP, to add a collection. Export a backup before clearing
+            your browser data.
+          </p>
+        </dialog>
+        <dialog id="midi">
+          <div class="row">
+            <h2>Choose a section</h2>
+            <button data-close>Close</button>
+          </div>
+          <p id="source"></p>
+          <label>Solo track<select id="voice"></select></label>
+          <div class="row small"><span>Tap to move section</span><span id="region"></span></div>
+          <canvas id="map" aria-label="Whole track. Tap to move the selection."></canvas>
+          <canvas
+            id="trimView"
+            aria-label="Drag the start or end handle, slide to pan or pinch to zoom"
+          ></canvas>
+          <div class="bar">
+            <button id="less" aria-label="Zoom out">−</button>
+            <button id="more" aria-label="Zoom in">+</button>
+            <button id="fitTrim">Fit section</button>
+            <button id="best">Auto-pick</button>
+          </div>
+          <p class="small">Drag the handles to trim. Pinch to zoom.</p>
+          <div class="bounds">
+            <button id="startFocus" aria-label="Show start in timeline">
+              Start <output id="startTime"></output>
+            </button>
+            <button id="startPrev" aria-label="Move start one note earlier">−1 note</button>
+            <button id="startNext" aria-label="Move start one note later">+1 note</button>
+          </div>
+          <div class="bounds">
+            <button id="endFocus" aria-label="Show end in timeline">
+              End <output id="endTime"></output>
+            </button>
+            <button id="endPrev" aria-label="Move end one note earlier">−1 note</button>
+            <button id="endNext" aria-label="Move end one note later">+1 note</button>
+          </div>
+          <details>
+            <summary>Advanced import</summary>
+            <div class="grid">
+              <label>Start (seconds)<input type="number" min="0" step="0.001" id="startSeconds" /></label>
+              <label>End (seconds)<input type="number" min="0" step="0.001" id="endSeconds" /></label>
+            </div>
+            <label
+              >Keep one voice<select id="part">
+                <option value="high">Highest note</option>
+                <option value="low">Lowest note</option>
+                <option value="loud">Strongest note</option>
+              </select></label
+            >
+            <label class="adjust"
+              >Transpose<input id="shift" type="range" min="-24" max="24" step="1" value="0" /><output
+                id="semitones"
+              ></output
+            ></label>
+            <label><input type="checkbox" id="fold" checked /> Fit pitch by octaves</label>
+            <label><input type="checkbox" id="short" /> Skip notes under 80 ms</label>
+            <label
+              ><input type="checkbox" id="rhythm" checked /> Preserve timing instead of rounding to 50
+              ms</label
+            >
+            <label><input type="checkbox" id="simplify" /> Simplify to 29 notes</label>
+          </details>
+          <div class="trimFooter">
+            <p id="clipInfo" class="small" role="status"></p>
+            <audio id="solo"></audio>
+            <div class="grid">
+              <button id="audition">Preview solo</button
+              ><button id="take" class="primary">Use section</button>
+            </div>
+          </div>
+        </dialog>
         <section>
-          <h2>Connect your tag</h2>
+          <h2>Connect your tag · P2 beta</h2>
           <p class="small">
             Use Android Chrome with P2 installed. A custom ring changes every locator alert, including
             unwanted-tracking alerts. Confirm you can hear it.

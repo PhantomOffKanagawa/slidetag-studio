@@ -56,7 +56,7 @@ export function eventNotes(events) {
   }
   return { notes, length: at };
 }
-export function serializeNotes(notes, length) {
+export function serializeNotes(notes, length, previewOnly = false) {
   const events = [];
   function emit(f, t) {
     while (t > 1000) {
@@ -65,7 +65,14 @@ export function serializeNotes(notes, length) {
       t -= chunk;
     }
     if (t >= 10) events.push([f, t]);
-    else if (t > 0) events.at(-1)[1] += t;
+    else if (t > 0) {
+      const prev = events.at(-1);
+      if (prev[1] + t <= 1000) prev[1] += t;
+      else {
+        prev[1] -= 10;
+        events.push([0, 10 + t]);
+      }
+    }
   }
   const start = notes[0]?.at || 0;
   for (let i = 0; i < notes.length; i++) {
@@ -76,12 +83,15 @@ export function serializeNotes(notes, length) {
     emit(n.hz, duration);
     emit(0, next - n.at - duration);
   }
-  if (length - start > 16000 || events.filter(([f]) => f).length > 29 || events.length > 127)
+  if (
+    !previewOnly &&
+    (length - start > 16000 || events.filter(([f]) => f).length > 29 || events.length > 127)
+  )
     throw Error('Use up to 29 notes in 16 seconds.');
   return events;
 }
 // Standard MIDI type 0/1. Tempo is global. Extract one monophonic voice.
-export function midiSongs(bytes) {
+export function midiTracks(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let p = 0,
     limit = bytes.length;
@@ -152,7 +162,7 @@ export function midiSongs(bytes) {
       active.delete(id);
       if (cmd === 9 && v) {
         if (!voices.has(ch)) voices.set(ch, []);
-        const note = { k, t };
+        const note = { k, t, v };
         voices.get(ch).push(note);
         active.set(id, note);
       }
@@ -178,32 +188,188 @@ export function midiSongs(bytes) {
     }
     return Math.round(tempos[i].ms + ((t - tempos[i].t) * tempos[i].rate) / 1000 / ppq);
   }
-  const output = [];
+  // Keep the complete time axis, including pickup rests and later tempo changes.
+  const result = [];
   for (const part of parts) {
-    const line = [];
-    let clipped = false;
-    for (const n of part.notes.sort((a, b) => a.t - b.t || b.k - a.k)) {
-      const at = ms(n.t) - ms(part.notes[0].t);
-      if (at >= 15950 || line.length === 29) {
-        clipped = true;
-        break;
-      }
-      if (line.length && at - line.at(-1).at < 50) continue;
-      let k = n.k;
+    const notes = part.notes
+      .sort((a, b) => a.t - b.t || b.k - a.k)
+      .map((n) => ({
+        k: n.k,
+        at: ms(n.t),
+        end: ms(n.end ?? n.t + ppq),
+        velocity: n.v,
+      }))
+      .filter((n) => n.end > n.at);
+    if (!notes.length) continue;
+    let overlaps = 0,
+      last = -1,
+      totalPitch = 0,
+      end = 0;
+    for (const n of notes) {
+      if (n.at < last - 20) overlaps++;
+      last = Math.max(last, n.end);
+      end = last;
+      totalPitch += n.k;
+    }
+    if (end > 86400000) throw Error('Choose a MIDI file shorter than a day.');
+    const score =
+      (/melody|lead|vocal|solo/i.test(part.name) ? 4 : 0) -
+      (/bass|percussion|drum/i.test(part.name) ? 3 : 0) +
+      Math.min(1, notes.length / 16) * 2 -
+      (4 * overlaps) / notes.length -
+      Math.abs(totalPitch / notes.length - 70) / 18;
+    result.push({ name: part.name, notes, end, score });
+  }
+  if (!result.length) throw Error('No pitched MIDI tracks found.');
+  return result.sort((a, b) => b.score - a.score);
+}
+export const pitch = (hz) => Math.round(69 + 12 * Math.log2(hz / 440));
+export const frequency = (k) => Math.round(440 * 2 ** ((k - 69) / 12));
+export const label = (k) =>
+  ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][k % 12] + (Math.floor(k / 12) - 1);
+export function excerpt(
+  part,
+  start,
+  end,
+  {
+    previewOnly = false,
+    voice = 'high',
+    fold = true,
+    shift = 0,
+    short = 0,
+    simplify = false,
+    quantize = false,
+  } = {},
+) {
+  if (end <= start || end - start > 16000) throw Error('Select up to 16 seconds.');
+  const line = [];
+  let removed = 0,
+    folded = 0;
+  const round = (t) => (quantize ? Math.round(t / 50) * 50 : Math.round(t));
+  for (const n of part.notes) {
+    if (n.at >= end) break;
+    if (n.end <= start) continue;
+    if (n.end - n.at < short) {
+      removed++;
+      continue;
+    }
+    const at = round(Math.max(0, n.at - start)),
+      stop = Math.min(end - start, round(n.end - start));
+    if (stop - at < 10) {
+      removed++;
+      continue;
+    }
+    const prev = line.at(-1);
+    if (prev && at - prev.at < (simplify ? 120 : 50)) {
+      removed++;
+      if (
+        at !== prev.at ||
+        (voice === 'high' ? prev.k >= n.k : voice === 'low' ? prev.k <= n.k : prev.velocity >= n.velocity)
+      )
+        continue;
+      line.pop();
+    }
+    line.push({ ...n, at, end: stop });
+  }
+  if (!line.length) throw Error('No notes in this selection.');
+  if (simplify) {
+    // Thin the shortest ornaments first, leaving the phrase boundaries intact.
+    const keep = line
+      .slice(1, -1)
+      .sort((a, b) => b.end - b.at - (a.end - a.at))
+      .slice(0, 27);
+    if (line.length > 29) {
+      removed += line.length - 29;
+      line.splice(1, line.length - 2, ...keep.sort((a, b) => a.at - b.at));
+    }
+  }
+  if (!previewOnly && line.length > 29)
+    throw Error(line.length + ' notes. Shorten the selection or simplify.');
+  for (let i = 0; i < line.length; i++) {
+    const n = line[i],
+      next = line[i + 1];
+    let k = n.k + shift;
+    if (k < 56 || k > 107) {
+      if (!fold) throw Error('Pitch outside tag range. Enable octave folding.');
       while (k < 56) k += 12;
       while (k > 107) k -= 12;
-      const hz = Math.round(440 * 2 ** ((k - 69) / 12));
-      const end = Math.min(16000, Math.max(at + 50, ms(n.end ?? n.t + ppq) - ms(part.notes[0].t)));
-      if (line.length) line.at(-1).end = Math.min(line.at(-1).end, at);
-      line.push({ at, hz, end });
+      folded++;
     }
-    if (line.length)
-      output.push({
-        name: part.name + (clipped ? ' · excerpt' : ''),
-        events: serializeNotes(line, line.at(-1).end),
-        format: 'tone-v1',
-      });
+    n.hz = frequency(k);
+    n.end = Math.min(next?.at ?? end - start, Math.max(n.at + 50, n.end));
+    if (next && next.at - n.end < 10) n.end = next.at;
   }
-  if (!output.length) throw Error('No pitched MIDI tracks found.');
-  return output;
+  const events = serializeNotes(line, line.at(-1).end, previewOnly);
+  return { format: 'tone-v1', events, removed, folded };
+}
+export function suggest(part, options = {}, budget = 12000) {
+  // Score a bounded number of candidate windows in the selected instrument.
+  let best;
+  const stride = Math.max(1, Math.ceil(part.notes.length / 48));
+  for (let i = 0; i < part.notes.length; i += stride) {
+    const start = part.notes[i].at;
+    for (const span of [budget, Math.floor(budget * 0.66), Math.floor(budget * 0.33)]) {
+      const end = Math.min(part.end, start + span);
+      if (end - start < 1000) continue;
+      try {
+        const clip = excerpt(part, start, end, options);
+        arrangeTimed(clip.events);
+        const { notes, length } = eventNotes(clip.events);
+        const rating =
+          notes.length + new Set(notes.map((n) => n.hz)).size + length / 1200 - clip.removed * 0.12;
+        if (!best || rating > best.rating) best = { start, end, rating };
+      } catch {}
+    }
+  }
+  return best || { start: part.notes[0].at, end: Math.min(part.end, part.notes[0].at + budget) };
+}
+// Type 0. At this division and tempo one tick is one millisecond.
+export function exportMidi(events) {
+  const bytes = [];
+  function delta(value) {
+    const group = [value & 127];
+    for (value >>= 7; value; value >>= 7) group.unshift((value & 127) | 128);
+    bytes.push(...group);
+  }
+  let rest = 0;
+  bytes.push(0, 255, 81, 3, 7, 161, 32);
+  for (const [hz, ms] of events) {
+    if (!hz) {
+      rest += ms;
+      continue;
+    }
+    const k = pitch(hz);
+    delta(rest);
+    rest = 0;
+    bytes.push(144, k, 96);
+    delta(ms);
+    bytes.push(128, k, 0);
+  }
+  delta(rest);
+  bytes.push(255, 47, 0);
+  return Uint8Array.of(
+    77,
+    84,
+    104,
+    100,
+    0,
+    0,
+    0,
+    6,
+    0,
+    0,
+    0,
+    1,
+    1,
+    244,
+    77,
+    84,
+    114,
+    107,
+    0,
+    0,
+    bytes.length >> 8,
+    bytes.length & 255,
+    ...bytes,
+  );
 }

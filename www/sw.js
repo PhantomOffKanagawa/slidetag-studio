@@ -1,8 +1,8 @@
 // Offline shell: network first so updates show up immediately, cache as fallback.
-const CACHE = 'slidetag-public-p2-1';
+const CACHE = 'slidetag-roll-3';
 const SHELL = [
   'ring.html', 'src/ring/desk.css', 'src/ring/desk.js', 'src/ring/client.js', 'src/ring/score.js',
-  'src/ring/roll.js', 'src/ring/preview.js',
+  'src/ring/roll.js','src/ring/library.js','src/ring/trim.js','src/ring/archive.js', 'src/ring/preview.js',
   'src/ring/BearSSL-LICENSE.txt', 'src/ring/pin.js','src/ring/p256.wasm','src/firmware/p2.js','src/firmware/personalize.js','src/firmware/packages.js',
   'firmware.html', 'src/firmware/battery.js', 'src/firmware/recovery.js', 'src/firmware/version-filter.js', 'src/firmware/page.js', 'src/firmware/provider.js', 'src/firmware/bluetooth.js', 'src/firmware/dfu.js',
   './', 'index.html', 'styles.css', 'v2.css', 'icon.svg', 'manifest.webmanifest',

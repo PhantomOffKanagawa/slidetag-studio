@@ -242,3 +242,369 @@ button[aria-pressed='true'] {
   font-size: 16px;
   width: 100%;
 }
+main.v2-scroll {
+  width: 100%;
+  max-width: 850px;
+  margin-inline: auto;
+}
+#workspace {
+  gap: 12px;
+  padding: 14px;
+}
+.actions > * {
+  flex: 1;
+  white-space: nowrap;
+}
+#name,
+input[type='search'],
+dialog {
+  color: var(--v2-text);
+  background: var(--v2-surface);
+  border: 1px solid var(--v2-line);
+  border-radius: 12px;
+  min-width: 0;
+  padding: 10px;
+}
+#name {
+  border-color: transparent;
+  font-size: 20px;
+  padding: 2px 0;
+  font-weight: 650;
+  min-height: 32px;
+}
+#stats,
+#range,
+#gap,
+#rate,
+#zoomLabel,
+#clock,
+#region,
+#semitones {
+  font: 12px var(--v2-mono);
+  color: var(--v2-ink);
+}
+#budget {
+  height: 6px;
+}
+#budget.over {
+  accent-color: var(--v2-warn);
+}
+#editor {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+#roll {
+  height: clamp(230px, 36svh, 380px);
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#scroll {
+  margin: 0;
+  height: 24px;
+}
+.bar,
+.adjust,
+.trim,
+.libraryTools,
+.item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bar button {
+  flex: auto;
+  padding: 6px;
+  min-height: 40px;
+  font-size: 13px;
+}
+#undo,
+#redo,
+#expand,
+#in,
+#out,
+#rewind {
+  font-size: 18px;
+}
+#expand,
+#in,
+#out,
+#undo,
+#redo {
+  flex: 0 1 36px;
+}
+#play {
+  min-width: 68px;
+}
+.transport {
+  margin-top: 6px;
+}
+#draft:not(:empty) {
+  margin: 8px 0;
+  color: var(--v2-warn);
+}
+.adjust,
+.trim {
+  font-size: 14px;
+  gap: 10px;
+}
+.adjust input,
+.trim input {
+  flex: 1;
+  min-width: 30px;
+  min-height: 32px;
+}
+.adjust output {
+  min-width: 49px;
+  text-align: right;
+}
+#editor.expanded,
+#editor:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: var(--v2-bg);
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 2px;
+  overflow: auto;
+}
+.expanded #roll {
+  height: auto;
+  flex: 1;
+  min-height: 144px;
+}
+dialog {
+  width: min(94vw, 560px);
+  max-height: 90svh;
+  padding: 18px;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #02090abd;
+}
+dialog > *,
+dialog > label {
+  display: block;
+  margin: 0 0 12px;
+}
+dialog .row {
+  display: flex;
+}
+dialog .grid {
+  display: grid;
+}
+dialog select {
+  margin-top: 5px;
+}
+dialog audio {
+  display: none;
+}
+dialog input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+#map {
+  width: 100%;
+  height: 90px;
+  touch-action: none;
+  border-radius: 8px;
+}
+#source,
+.item button {
+  overflow-wrap: anywhere;
+}
+.libraryTools > * {
+  flex: 1;
+}
+.item {
+  padding: 8px 0;
+  border-top: 1px solid var(--v2-line);
+}
+.item button:nth-child(2) {
+  flex: 1;
+  text-align: left;
+  background: none;
+  border: 0;
+}
+.item small {
+  display: block;
+  color: var(--v2-muted);
+  margin-top: 4px;
+  font-weight: 400;
+}
+.item select {
+  width: 80px;
+  font-size: 14px;
+}
+#storage:empty,
+#history:empty {
+  display: none;
+}
+#storage[data-error='true'] {
+  color: var(--v2-warn);
+}
+@media (max-width: 390px) {
+  main.v2-scroll {
+    padding-inline: 8px;
+  }
+  #workspace {
+    padding: 10px;
+  }
+  .bar {
+    gap: 3px;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .bar button,
+  .actions > * {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  #editor button {
+    padding-inline: 4px;
+  }
+  #clock {
+    font-size: 11px;
+  }
+}
+#history {
+  white-space: pre-line;
+}
+#workspace audio {
+  display: none;
+}
+.item button:nth-child(2) {
+  min-width: 0;
+}
+body .v2-app {
+  max-width: 850px;
+}
+@media (min-width: 620px) {
+  #workspace {
+    padding: 22px;
+  }
+  #roll {
+    height: 395px;
+  }
+  #editor.expanded #roll {
+    height: auto;
+  }
+  .actions {
+    max-width: 440px;
+  }
+  .bar {
+    gap: 9px;
+  }
+  #editor .bar button {
+    min-height: 44px;
+  }
+}
+.trim input[type='number'] {
+  flex: 0 0 94px;
+}
+#midi {
+  max-height: 96dvh;
+  padding: 12px 12px 0;
+  width: min(96vw, 670px);
+}
+#midi > * {
+  margin-bottom: 8px;
+}
+#midi #source {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--v2-muted);
+}
+#midi #map,
+#trimView {
+  width: 100%;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: grab;
+}
+#midi #map {
+  height: 44px;
+  cursor: crosshair;
+}
+#trimView {
+  height: clamp(96px, 16dvh, 172px);
+}
+#midi .bar button,
+#editor #in,
+#editor #out {
+  min-height: 44px;
+}
+#midi #less,
+#midi #more {
+  font-size: 22px;
+  min-width: 44px;
+}
+#editor #in,
+#editor #out {
+  flex-basis: 44px;
+}
+#midi .bounds {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1.45fr 1fr 1fr;
+}
+.bounds button {
+  font-size: 14px;
+  padding: 5px 2px;
+}
+.bounds output {
+  font: 12px var(--v2-mono);
+}
+#startFocus {
+  color: #65efc8;
+}
+#endFocus {
+  color: #ffcd87;
+}
+#midi details label {
+  display: block;
+  margin: 10px 0;
+}
+#midi details .adjust {
+  display: flex;
+}
+#midi input[type='number'] {
+  width: 100%;
+  font-size: 16px;
+}
+#midi .trimFooter {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 12px;
+  background: var(--v2-surface);
+  border-top: 1px solid var(--v2-line);
+  margin: 0;
+}
+#clipInfo {
+  margin: 0 0 6px;
+}
+#clipInfo[data-error='true'] {
+  color: var(--v2-warn);
+}
+#quickPlay {
+  margin-left: auto;
+  padding: 6px 10px;
+  color: var(--v2-accent);
+}
+@media (max-width: 370px) {
+  .bounds output {
+    display: block;
+  }
+  #midi {
+    padding-inline: 8px;
+  }
+  #midi .bar button {
+    padding: 4px;
+  }
+}

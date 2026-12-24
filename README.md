@@ -46,7 +46,9 @@ Not affiliated with Kodak or RETO.
 ## Custom ringtones · optional P2 web beta
 
 [Open Ring Studio](https://tagstudio.spooo.ky/ring.html) to draw a ring or
-import your own MIDI or tone-v1 JSON. Editing works without firmware changes.
+import your own MIDI, tone-v1 JSON or ZIP collection. Choose a MIDI track,
+trim by note, and preview the result. The editor and local library work
+without firmware changes.
 To send a ring, use Chrome on Android and a compatible MS01 running P2.
 
 [Read the installation guide](docs/p2-beta.md) before
