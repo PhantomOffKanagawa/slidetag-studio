@@ -20,18 +20,27 @@ these audible and check playback. Longer sounds can use more battery.
 
 ## Install once with Android Chrome
 
-1. Start with stock 1.0.30 and the matching original T015D004 update ZIP.
+1. Start with a stock MS01 and the original T015D004 1.0.30 update ZIP.
    Studio can fetch it from a trusted update provider or use an unopened
    ZIP from your supplier. Other versions and repacked files will fail verification.
 2. Save your original photos and settings. Use fresh power, unlink the
    tag from Find Hub or Find My nearby, close other Bluetooth apps and
    move other tags away. Keep your phone charged, nearby and awake.
 3. Open [Firmware updates](https://tagstudio.spooo.ky/firmware.html#rings)
-   and optionally fill in **Update provider or GitHub URL**. Tap **Set up P2 beta**.
+   and choose **Custom ringtones**. Check the tag first. Android Chrome
+   may need you to select the version to look for. An empty chooser
+   does not establish which firmware is installed.
+
+   For older 1.0.x stock, prepare the original 1.0.30 update first using a
+   provider or local ZIP. Follow the battery and install checks below.
+   After an acknowledged install, wait for normal startup and check for
+   1.0.30 before continuing. Stop if the outcome is unclear. The second
+   update needs a separate review and confirmation.
+
+   On 1.0.30, tap **Set up P2 beta**. Provider settings are optional.
    Studio checks the feed for the exact pinned SHA-256 before downloading,
    then verifies the bytes, ZIP entries, model and version locally.
-   Wake the tag with the rear button, check the version and select MS01.
-   If it doesn't appear, stop and check compatibility.
+
 4. If the ZIP wasn't verified automatically, choose the original file manually.
    This also works when the browser blocks cross-origin downloads.
    Set and repeat a unique 4–12 digit PIN.

@@ -91,7 +91,7 @@ export function checkCustomHistory(prior, release) {
   if ((release.patch || release.hash) !== release.personal) throw Error('Personal file changed.');
   checkPrior(prior);
 }
-function checkPrior(prior) {
+function checkPrior(prior, version = '1.0.30') {
   if (!prior) return;
   if (prior.patch)
     throw Error(
@@ -108,7 +108,7 @@ function checkPrior(prior) {
     part.end === part.length;
   if (
     prior.model !== 'T015D004' ||
-    prior.version !== '1.0.30' ||
+    prior.version !== version ||
     prior.component !== 'image' ||
     !complete(prior.init) ||
     prior.init.executed !== 24 ||
@@ -125,4 +125,27 @@ export async function downloadBase(url) {
   if (base.version !== '1.0.30' || base.hash !== stockZip)
     throw Error('This provider does not offer the exact stock 1.0.30 ZIP required by P2.');
   return (await downloadRelease(base)).zip;
+}
+
+// The custom image remains an R30-only build. Older stock takes a separate OTA.
+export function setupRoute(version) {
+  if (!version) return 'check';
+  try {
+    const order = compareVersions(version, '1.0.30');
+    if (!/^1\.0\.\d+$/.test(version)) return 'unsupported';
+    if (order < 0) return 'stock';
+    return version === '1.0.30' ? 'custom' : 'unsupported';
+  } catch {
+    return 'check';
+  }
+}
+
+export async function stockStep(bytes, current, prior) {
+  if (setupRoute(current) !== 'stock') throw Error('Check the older stock MS01 version first.');
+  checkPrior(prior, current);
+  const pkg = await openPackage(bytes, { enabled: true, version: '1.0.30', hash: stockZip });
+  pkg.release.prerequisite = true;
+  pkg.release.notes =
+    'Original stock update only. Custom firmware requires a separate install after normal startup.';
+  return pkg;
 }

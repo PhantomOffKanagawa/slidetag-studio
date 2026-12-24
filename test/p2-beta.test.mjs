@@ -71,3 +71,18 @@ test('A matching file digest cannot override model, bounds or patch format check
     await assert.rejects(openPersonal(patch, 'test.stpin', await digest(patch)), /PIN v1|outside/);
   }
 });
+
+test('Setup separates old stock, exact R30 and incompatible versions', async () => {
+  const { setupRoute, stockStep } = await import('../www/src/firmware/packages.js');
+  for (const version of ['1.0.27', '1.0.28', '1.0.29']) {
+    assert.equal(setupRoute(version), 'stock');
+    await assert.rejects(stockStep(bytes(), version, null), /does not match/);
+    await assert.rejects(stockStep(bytes(), version, { phase: 'execute pending' }), /previous/);
+  }
+  assert.equal(setupRoute('1.0.30'), 'custom');
+  assert.equal(setupRoute(''), 'check');
+  for (const version of ['1.0.31', '0.9.26', '1.1.0']) {
+    assert.equal(setupRoute(version), 'unsupported');
+    await assert.rejects(stockStep(bytes(), version, null), /older stock/);
+  }
+});

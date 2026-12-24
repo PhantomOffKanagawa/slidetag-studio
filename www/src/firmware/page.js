@@ -7,6 +7,8 @@ import { journal, lastAttempt, compareArchive } from './recovery.js';
 import { install, preflight } from './dfu.js';
 
 import {
+  setupRoute,
+  stockStep,
   openPersonal,
   checkCustomHistory,
   downloadBase,
@@ -41,14 +43,14 @@ let busy = false,
   rebooted = false,
   installing = false;
 
-text('tagName', saved ? labelOf(saved) : 'SlideTag');
+text('tagName', saved ? labelOf(saved) : 'MS01');
 text(
   'saved',
   saved?.firmware
     ? 'Last seen on ' + saved.firmware + '. Verify before updating.'
     : 'T015D004 · display firmware',
 );
-$('current').value = saved?.firmware || '';
+$('current').value = '';
 $('provider').value = stored;
 $('remember').checked = !!stored;
 show('forget', !!stored);
@@ -121,7 +123,34 @@ window.addEventListener('storage', (e) => {
     refresh();
   }
 });
+function guide() {
+  const route = setupRoute(current());
+  const mode = $('customSource').value;
+  const stock = mode === 'stock';
+  const own = mode === 'personal';
+  const old = route === 'stock';
+  const choosing = !release && !attempted && !link;
+  show('nextStep', choosing && !stock && (old || route === 'custom'));
+  show('stockFirst', old);
+  const stockSource = Boolean(provider());
+  show('stageStock', stockSource);
+  show('pickStock', !stockSource || $('pickStock').dataset.fallback === 'true');
+  show('personalSource', !old && own);
+  show('builtInSource', !old && !own);
+  show('routeHint', !stock && route === 'unsupported');
+  text('routeHint', 'This build needs stock 1.0.30. Downgrades and other firmware families are unsupported.');
+  show('providerOptions', !attempted && !bundle);
+  show('purpose', !stock);
+  show('identify', !attempted || (!installing && !release?.prerequisite));
+  show('rings', !attempted);
+  show('releaseCaption', !release?.custom);
+  show('notes', !release?.p2);
+  show('package', !!release?.enabled && !release.p2);
+  if (release?.prerequisite) text('comparison', 'Stock 1.0.30 · first update');
+  if (!release) text('buildLabel', 'MS01');
+}
 function refresh() {
+  guide();
   const powerOK = renderPower();
   for (const id of [
     'current',
@@ -134,6 +163,9 @@ function refresh() {
     'check',
     'download',
     'loadDiagnostic',
+    'stageStock',
+    'pickStock',
+    'stageZip',
     'customSource',
     'customHash',
     'customFile',
@@ -148,6 +180,7 @@ function refresh() {
   $('check').disabled ||= !provider();
   $('verifyCustom').disabled ||=
     !$('customFile').files.length || !/^[a-f0-9]{64}$/i.test($('customHash').value.trim());
+  $('continueSetup').disabled = busy || installing || !!link;
   $('checkBase').disabled = $('match').disabled;
   $('chooseBase').disabled = $('download').disabled;
   updateBuild();
@@ -258,7 +291,7 @@ function compare() {
   );
   bundle = null;
   rebooted = false;
-  $('providerLabel').before($('power'));
+  $('powerHome').append($('power'));
   $('ready').checked = $('consent').checked = false;
   show('prepare', false);
   show('install', false);
@@ -294,6 +327,7 @@ function compare() {
 
 function resetProvider() {
   release = localBundle = null;
+  text('buildLabel', 'MS01');
   clearPin();
   compare();
   message('');
@@ -316,7 +350,9 @@ $('remember').onchange = () => {
 $('current').oninput = () => {
   scannedId = null;
   setPower(null);
-  compare();
+  if (release?.custom || release?.prerequisite) resetProvider();
+  else compare();
+  text('saved', current() ? 'Entered version · ' + current() : '');
   message('');
   refresh();
 };
@@ -382,7 +418,12 @@ function action(id, task) {
 
 show('read', automaticRead);
 show('versionFilter', !automaticRead);
-$('candidate').value = saved?.firmware || '1.0.30';
+function candidate(version) {
+  if (!Array.from($('candidate').options).some((o) => o.value === version))
+    $('candidate').add(new Option(version, version));
+  $('candidate').value = version;
+}
+candidate(saved?.firmware || '1.0.30');
 action('read', () => detect());
 action('checkBase', () => detect('1.0.30'));
 action('match', () => detect($('candidate').value.trim()));
@@ -420,8 +461,11 @@ async function detect(candidate) {
   scannedId = null;
   setPower(null);
   $('current').value = '';
-  text('saved', 'Waiting for a verified version.');
-  if (!attempted) compare();
+  text('saved', 'Select MS01 to check its version.');
+  if (!attempted) {
+    if (release?.prerequisite) resetProvider();
+    else compare();
+  }
   let scan;
   try {
     scan = await readVersion(candidate);
@@ -458,8 +502,12 @@ async function detect(candidate) {
     );
     return;
   }
-  compare();
-  message('Tag advertised ' + current() + '.');
+  if (release?.custom && current() !== '1.0.30') resetProvider();
+  else compare();
+  text('saved', 'Verified MS01 · ' + current());
+  message('');
+  guide();
+  if (!$('nextStep').hidden) $('nextStep').scrollIntoView({ block: 'nearest' });
 }
 
 action('check', async () => {
@@ -475,7 +523,7 @@ action('check', async () => {
 function displayRelease() {
   text('buildLabel', release.p2 ? 'P2 beta' : release.personal ? 'My firmware' : 'Firmware');
   text('latest', release.version);
-  if (!scannedId) $('candidate').value = release.version;
+  if (!scannedId) candidate(release.version);
   text('notes', release.notes || '');
   text('policy', release.enabled ? '' : 'This provider has paused installation.');
   show('package', release.enabled);
@@ -495,9 +543,8 @@ function displayRelease() {
   $('release').scrollIntoView({ block: 'nearest' });
 }
 function chooseSource() {
-  const own = $('customSource').value === 'personal';
-  show('personalSource', own);
-  show('builtInSource', !own);
+  $('providerOptions').open = $('customSource').value === 'stock';
+  delete $('pickStock').dataset.fallback;
   $('customFile').value = $('customHash').value = '';
   text('customName', '');
   resetProvider();
@@ -520,6 +567,62 @@ action('verifyCustom', async () => {
   localBundle = pkg.bundle;
   displayRelease();
   await findBase();
+});
+async function getOriginal() {
+  return downloadBase(provider());
+}
+async function prepareStock(file) {
+  if (file?.size > 2097152) throw Error('Choose a ZIP up to 2 MiB.');
+  message('Checking the original 1.0.30 update…');
+  const bytes = file ? new Uint8Array(await file.arrayBuffer()) : await getOriginal();
+  const pkg = await stockStep(bytes, current(), lastAttempt());
+  release = pkg.release;
+  localBundle = pkg.bundle;
+  displayRelease();
+  await prepare();
+}
+action('stageStock', async () => {
+  try {
+    await prepareStock();
+  } catch (e) {
+    $('pickStock').dataset.fallback = 'true';
+    throw e;
+  }
+});
+$('pickStock').onclick = () => $('stageZip').click();
+$('stageZip').onchange = async () => {
+  const file = $('stageZip').files[0];
+  $('stageZip').value = '';
+  if (!file || busy || attempted || link || releaseLock || release) return;
+  busy = true;
+  refresh();
+  try {
+    await prepareStock(file);
+  } catch (e) {
+    message(e.message, true);
+  } finally {
+    busy = false;
+    refresh();
+  }
+};
+action('continueSetup', async () => {
+  if (!attempted || !release?.prerequisite || $('stockDone').hidden) return;
+  const prior = lastAttempt();
+  if (!prior || prior.hash !== release.hash || prior.phase !== 'execute acknowledged')
+    throw Error('Check your transfer report before continuing.');
+  checkHistory(prior);
+  const scan = await readVersion('1.0.30');
+  if (scan.version !== '1.0.30') throw Error('Stock 1.0.30 was not confirmed. Do not repeat the update.');
+  attempted = false;
+  show('stockDone', false);
+  $('current').value = scan.version;
+  scannedId = scan.id;
+  setPower(null);
+  resetProvider();
+  show('progress', false);
+  text('report', '');
+  text('saved', 'Verified MS01 · 1.0.30');
+  $('nextStep').scrollIntoView({ block: 'center' });
 });
 action('loadDiagnostic', async () => {
   checkHistory(lastAttempt(), p2Hash);
@@ -684,7 +787,8 @@ action('archive', async () => {
   if (!bundle || release?.custom) return;
   saveFile(new Blob([bundle.zip], { type: 'application/zip' }), 'T015D004-' + release.version + '.zip');
 });
-action('download', async () => {
+action('download', prepare);
+async function prepare() {
   if (!release?.enabled || !current()) return;
   message('Verifying ZIP, checksum, device family and embedded version…');
   if (!localBundle) await loadBytes(await downloadBytes(release), release);
@@ -715,6 +819,14 @@ action('download', async () => {
   }
   if (!eligible(release, current())) throw Error('Incompatible installed version.');
   if (!release.custom) bundle = localBundle;
+  text(
+    'reviewTitle',
+    release.prerequisite
+      ? 'Install stock 1.0.30 first'
+      : release.p2
+        ? 'Install custom ringtones'
+        : 'Prepare your tag',
+  );
   show('personal', !!release.custom);
   show('archive', !release.custom);
 
@@ -734,7 +846,7 @@ action('download', async () => {
   show('prepare', true);
   message('File integrity, model and version checked. Only use a trusted source.');
   $('prepare').scrollIntoView({ block: 'start' });
-});
+}
 
 action('restart', async () => {
   requirePower();
@@ -875,7 +987,7 @@ action('start', async () => {
   if (!selected) throw Error('Disconnected before transfer.');
   requirePower();
   installing = attempted = true;
-  $('candidate').value = release.version;
+  candidate(release.version);
   refresh();
   window.addEventListener('beforeunload', warn);
   show('progress', true);
@@ -943,6 +1055,10 @@ action('start', async () => {
     await selected.close();
     await lock?.release().catch(() => {});
     show('openRing', release.p2 && acknowledged);
+    if (acknowledged && release.prerequisite && !storageWarning) {
+      show('stockDone', true);
+      $('stockDone').scrollIntoView({ block: 'center' });
+    }
   }
 });
 refresh();

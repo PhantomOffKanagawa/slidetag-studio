@@ -22,12 +22,19 @@
         margin-bottom: 16px;
         overflow-wrap: anywhere;
       }
-      #builtInSource, #personalSource {
+      #stockFirst, #builtInSource, #personalSource, #versionFilter, #manual[open] {
         display: grid;
         gap: 12px;
         min-width: 0;
       }
-      #customSource {color-scheme:dark;}
+      select.v2-input {color-scheme:dark; min-height:46px;}
+      .v2-card {min-width:0;}
+      #candidate {min-width:0;}
+      #versionFilter .row button {width:auto;}
+      #providerOptions, #diagnostics {margin-bottom:16px;}
+      summary {cursor:pointer;padding:8px 0;color:var(--v2-muted);}
+      #notes:empty,#saved:empty,#policy:empty,#report:empty {display:none;}
+      #manual[open]::details-content {display:grid;gap:8px;}
       h2,
       p,
       pre {
@@ -138,12 +145,50 @@
       </header>
       <main class="v2-scroll">
         <section class="v2-card" id="rings">
-          <h2>Custom firmware</h2>
-          <label for="customSource">Choose your firmware</label>
-          <select autocomplete="off" id="customSource" class="v2-input">
+          <h2>What do you want to install?</h2>
+          <select autocomplete="off" id="customSource" class="v2-input" aria-label="Firmware choice">
             <option value="p2">Custom ringtones · P2 beta</option>
+            <option value="stock">Stock firmware</option>
             <option value="personal">My firmware · ZIP or .stpin</option>
           </select>
+          <p class="v2-note" id="purpose">Use Android Chrome with a stock MS01. If it needs an update first, Studio will guide you.</p>
+          <a class="v2-link" href="ring.html">Already installed? Open Ring Studio →</a>
+        </section>
+        <section id="identify" class="v2-card">
+          <h2>Check your tag</h2>
+          <p class="v2-note">Wake <strong id="tagName">MS01</strong> with the rear button. Keep other tags away.</p>
+          <button id="read" class="v2-cta">Read tag</button>
+          <div id="versionFilter" hidden>
+            <label for="candidate">Which version should Chrome look for?</label>
+            <div class="row">
+              <select id="candidate" class="v2-input">
+                <option>1.0.30</option><option>1.0.29</option><option>1.0.28</option><option>1.0.27</option>
+              </select>
+              <button class="v2-cta" id="match">Check tag</button>
+            </div>
+            <p class="v2-note">Start with 1.0.30. If MS01 doesn’t appear, wake it and try another version.</p>
+          </div>
+          <p id="saved" class="v2-note"></p>
+          <details id="manual"><summary>Enter a verified version manually</summary>
+            <label for="current">Installed version</label>
+            <input id="current" disabled class="v2-input" placeholder="1.0.29" maxlength="9" autocomplete="off"/>
+            <p class="v2-note">Only enter a version you confirmed independently.</p>
+          </details>
+          <p id="routeHint" class="warn" hidden></p>
+        </section>
+        <section id="nextStep" class="v2-card" hidden>
+          <div id="stockFirst" hidden>
+            <h2>First, update to stock 1.0.30</h2>
+            <p class="v2-note">This step installs the original firmware only. After normal startup, check the tag again before installing custom firmware.</p>
+            <button id="stageStock" class="v2-cta">Prepare stock 1.0.30</button>
+            <input type="file" id="stageZip" accept=".zip" hidden/>
+            <button id="pickStock" class="v2-tonal" hidden>Choose original 1.0.30 ZIP</button>
+          </div>
+          <div id="builtInSource" hidden>
+            <h2>Set up custom ringtones</h2>
+            <p id="baseHelp" class="v2-note">Use a trusted provider below or choose the original 1.0.30 ZIP during setup.</p>
+            <button class="v2-cta" id="loadDiagnostic">Set up P2 beta</button>
+          </div>
           <div id="personalSource" hidden>
             <p class="warn">Use only a build you trust for a stock MS01 on 1.0.30. A bad build can disable the tag or its safety alerts. Recovery is unverified.</p>
             <p class="v2-note">A finished ZIP needs no patch. A PIN v1 .stpin uses the original 1.0.30 ZIP and a new PIN. Files stay in your browser.</p>
@@ -154,72 +199,14 @@
             <input id="customHash" class="v2-input" placeholder="Paste the 64-digit file hash" autocomplete="off" autocapitalize="none" spellcheck="false"/>
             <button class="v2-cta" id="verifyCustom" disabled>Verify my firmware</button>
           </div>
-          <div id="builtInSource">
-          <p class="v2-note">
-            For SlideTag MS01 (T015D004) on stock 1.0.30. Use Chrome on Android. Enter a trusted
-            <a href="#provider">provider URL</a> below before setup to fetch the original 1.0.30 ZIP
-            automatically, or choose the ZIP yourself. Setup does not install anything.
-          </p>
-          <details>
-            <summary>Before you start</summary>
-            <p class="v2-note">
-              Use a trusted copy of the original T015D004 update. Leave the ZIP unopened. If you don’t have
-              it, ask your supplier. Studio checks the file locally. No provider URL is required for P2.
-            </p>
-            <p class="v2-note">
-              Only one tag has been tested. A failed installation could permanently disable yours. There’s no
-              verified rollback or PIN reset. Use a spare tag, back up photos and use fresh power. Keep at
-              least 50% battery.
-            </p>
-            <p class="v2-note">
-              You can try rings without using storage. A new permanent save or clear uses one of 14 slots. The
-              last slot is reserved for clearing. The ring also changes unwanted-tracking alerts.
-            </p>
+          <details><summary>Before installing</summary>
+            <p class="v2-note">Back up photos, unlink tracking and use at least 50% battery. A failed install can disable the tag. Recovery and PIN reset are unverified.</p>
+            <p class="v2-note">P2 affects all locator alerts, including unwanted-tracking alerts. It has 14 permanent slots, including one reserved for clearing.</p>
           </details>
-          <button class="v2-cta" id="loadDiagnostic">Set up P2 beta</button>
-          </div>
-          <a class="v2-link" href="ring.html">Already installed? Open Ring Studio →</a>
         </section>
-        <section class="v2-card">
-          <h2 id="tagName">SlideTag</h2>
-          <p id="saved" class="v2-note"></p>
-          <label for="current">Installed version</label>
-          <div class="row">
-            <input
-              id="current"
-              disabled
-              class="v2-input"
-              placeholder="1.0.29"
-              maxlength="9"
-              autocomplete="off"
-            />
-            <button id="read" class="v2-tonal">Read tag</button>
-          </div>
-          <p class="v2-note">
-            Wake MS01 with the rear button. Only enter an installed version you have verified independently.
-          </p>
-          <div id="versionFilter" hidden>
-            <label for="candidate">Check a specific version</label>
-            <div class="row">
-              <input id="candidate" class="v2-input" list="choices" maxlength="9" autocomplete="off" />
-              <datalist id="choices">
-                <option value="1.0.30"></option>
-                <option value="1.0.29"></option>
-                <option value="1.0.27"></option>
-              </datalist>
-              <button class="v2-tonal" id="match">Check tag</button>
-            </div>
-            <p class="v2-note">
-              Choose a version, then select MS01. Chrome filters by the advertised version. If nothing
-              appears, wake the tag or try a different version. An empty list is inconclusive.
-            </p>
-          </div>
-          <div id="power" hidden>
-            <strong id="batteryStatus" role="status">Battery unknown</strong>
-            <p id="batteryHelp" class="v2-note"></p>
-            <button id="checkBattery" class="v2-tonal" disabled>Check battery</button>
-          </div>
-          <h2>Firmware provider</h2>
+        <details id="providerOptions">
+          <summary>Stock updates &amp; provider settings</summary>
+          <div class="v2-card">
           <label id="providerLabel" for="provider">Update provider or GitHub URL</label>
           <input
             id="provider"
@@ -244,9 +231,18 @@
           <input type="file" id="firmwareFile" hidden />
           <p class="v2-note">Use this for stock or checked provider files. For a personal build, choose My firmware above.</p>
           <button id="forget" class="v2-link" hidden>Forget provider</button>
-        </section>
+          </div>
+        </details>
+        <div id="powerHome" hidden>
+          <div id="power" hidden>
+            <strong id="batteryStatus" role="status">Battery unknown</strong>
+            <p id="batteryHelp" class="v2-note"></p>
+            <button id="checkBattery" class="v2-tonal" disabled>Check battery</button>
+          </div>
+        </div>
+
         <section class="v2-card" id="release" hidden>
-          <div class="row"><span class="v2-sec">Selected release</span><strong id="latest"></strong></div>
+          <div id="releaseCaption" class="row"><span class="v2-sec">Selected release</span><strong id="latest"></strong></div>
           <h2 id="comparison"></h2>
           <p id="notes" class="v2-note"></p>
           <p id="policy" class="warn"></p>
@@ -302,7 +298,7 @@
           </button>
         </section>
         <section class="v2-card" id="prepare" hidden>
-          <h2>Prepare your tag</h2>
+          <h2 id="reviewTitle">Prepare your tag</h2>
           <div id="personal" hidden>
             <p class="warn">
               This custom build keeps version 1.0.30. Connected notes can increase battery use. All locator alerts
@@ -358,6 +354,11 @@
           <button id="leave" class="v2-ghost">Disconnect without installing</button>
           <progress id="progress" max="100" value="0" hidden></progress>
         </section>
+        <div id="stockDone" class="v2-card" hidden>
+          <h2>Wait for normal startup</h2>
+          <p>After MS01 starts normally, check for 1.0.30 before continuing. Don’t repeat the stock update.</p>
+          <button id="continueSetup" class="v2-cta">Check for 1.0.30</button>
+        </div>
         <p id="status" role="status" hidden></p>
         <p class="v2-note" id="keyResult" hidden></p>
         <a class="v2-link" id="openRing" href="ring.html" hidden>Open Ring Studio →</a>

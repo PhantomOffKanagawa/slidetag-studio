@@ -53,8 +53,8 @@ To send a ring, use Chrome on Android and a compatible MS01 running P2.
 
 [Read the installation guide](docs/p2-beta.md) before
 [setting up P2](https://tagstudio.spooo.ky/firmware.html#rings).
-You need the original T015D004 1.0.30 update ZIP and a tag running that stock
-version. The beta has been tested on one tag. Installation can permanently
+You need the original T015D004 1.0.30 update ZIP. Studio guides older stock
+tags through an initial stock update and a separate version check. The beta has been tested on one tag. Installation can permanently
 disable a tag and no independent recovery has been verified. The Android APK
 release is separate from this web beta.
 
