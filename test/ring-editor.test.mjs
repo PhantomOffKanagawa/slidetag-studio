@@ -9,6 +9,7 @@ import {
   midiTracks,
   suggest,
   serializeNotes,
+  separateNotes,
   eventNotes,
 } from '../www/src/ring/score.js';
 import { asTone } from '../www/src/ring/library.js';
@@ -107,4 +108,25 @@ test('Solo preview may exceed the receiver limit while importing may not', () =>
   const part = { notes: Array.from({ length: 30 }, (_, i) => ({ at: i * 100, end: i * 100 + 90, k: 60 })) };
   assert.throws(() => excerpt(part, 0, 3000), /30 notes/);
   assert.equal(excerpt(part, 0, 3000, { previewOnly: true }).events.filter((e) => e[0]).length, 30);
+});
+
+test('Note gap keeps onsets, existing rests, final hold and loop length intact', () => {
+  const { notes, length } = eventNotes(fixture);
+  const adjusted = separateNotes(notes, 30);
+  assert.deepEqual(
+    adjusted.map((n) => n.at),
+    notes.map((n) => n.at),
+  );
+  assert.deepEqual(
+    adjusted.map((n, i) => notes[i].end - n.end),
+    [0, 30, 30, 0],
+  );
+  const events = serializeNotes(adjusted, length);
+  assert.equal(eventNotes(events).length, length);
+  assert.deepEqual(
+    arrangeTimed(events).map((n) => n[2]),
+    [80, 30, 30, 70],
+  );
+  assert.deepEqual(serializeNotes(separateNotes(notes, 0), length), fixture);
+  assert.equal(separateNotes(notes, 100)[1].end, notes[1].at + 50);
 });

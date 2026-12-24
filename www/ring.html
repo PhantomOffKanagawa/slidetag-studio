@@ -74,6 +74,11 @@
             ><button id="ring" aria-pressed="false">Tag preview</button>
           </div>
           <label id="opening"><input type="checkbox" id="intro" /> Three opening beeps</label>
+          <label class="adjust">Note gap
+            <input type="range" id="noteGap" min="0" max="100" step="10" value="0" aria-describedby="gapHelp" />
+            <output id="noteGapValue" for="noteGap">Off</output>
+          </label>
+          <p id="gapHelp" class="small">Only separates touching notes. Short notes use a smaller gap to keep the beat.</p>
           <label class="adjust"
             >Loop pause<input type="range" id="rest" min="0" max="1700" step="1" value="0" /><output
               id="gap"

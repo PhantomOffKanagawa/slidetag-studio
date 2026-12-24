@@ -1,7 +1,16 @@
 import { isValidPin } from './pin.js';
 import { library, asTone } from './library.js';
 import { serviceId, connectSong } from './client.js';
-import { arrangeTimed, eventNotes, serializeNotes, pitch, frequency, label, timedPulses } from './score.js';
+import {
+  separateNotes,
+  arrangeTimed,
+  eventNotes,
+  serializeNotes,
+  pitch,
+  frequency,
+  label,
+  timedPulses,
+} from './score.js';
 import { waveform, scoreTiming } from './preview.js';
 
 import { piano } from './roll.js';
@@ -146,6 +155,7 @@ function refresh() {
   selected = null;
   fit = false;
   const speed = scale(),
+    noteGap = Number(field('noteGap').value),
     pause = Number(field('rest').value),
     intro = field('intro').checked;
   const introMs = intro ? 2000 : 0;
@@ -158,6 +168,8 @@ function refresh() {
   clipLength = list.length ? list.at(-1).end + pause : 0;
   const duration = clipLength + (list.length ? introMs : 0);
   const keys = notes.map((n) => pitch(n.hz));
+  field('noteGapValue').textContent = noteGap ? noteGap + ' ms' : 'Off';
+  field('noteGap').setAttribute('aria-valuetext', field('noteGapValue').textContent);
   field('gap').textContent = (pause / 1000).toFixed(2) + 's';
   field('rate').textContent = speed.toFixed(2) + '×';
   field('budget').value = Math.min(duration, 12000);
@@ -168,7 +180,7 @@ function refresh() {
   let count = list.length;
   if (list.length)
     try {
-      const events = serializeNotes(list, clipLength);
+      const events = serializeNotes(separateNotes(list, noteGap), clipLength);
       count = events.filter((e) => e[0]).length;
       const obj = asTone({ name: field('name').value, intro, format: 'tone-v1', events }, 'Untitled ring');
       selected = obj;
@@ -199,11 +211,15 @@ function load(item) {
   )
     return false;
   const data = eventNotes(item?.events || []);
-  notes = data.notes;
+  // Only IndexedDB drafts retain the unshortened notes. Portable files contain actual rests.
+  const draft = item?.draft;
+  notes = draft?.notes || data.notes;
   dirty = false;
-  field('rest').max = Math.max(1700, data.length - (notes.at(-1)?.end || 0));
-  field('rest').value = data.length - (notes.at(-1)?.end || 0);
-  field('speed').value = 100;
+  const pause = draft?.pause ?? data.length - (data.notes.at(-1)?.end || 0);
+  field('rest').max = Math.max(1700, pause);
+  field('rest').value = pause;
+  field('speed').value = draft?.speed ?? 100;
+  field('noteGap').value = draft?.gap ?? 0;
   field('intro').checked = !!item?.intro;
   field('name').value = item?.name || '';
   roll.load(notes);
@@ -213,7 +229,15 @@ function load(item) {
 }
 function current() {
   if (!selected) throw Error('Choose a valid selection first.');
-  return asTone({ ...selected, name: field('name').value }, 'Untitled ring');
+  return {
+    ...asTone({ ...selected, name: field('name').value }, 'Untitled ring'),
+    draft: {
+      notes: structuredClone(notes),
+      speed: Number(field('speed').value),
+      gap: Number(field('noteGap').value),
+      pause: Number(field('rest').value),
+    },
+  };
 }
 const resetLibrary = library({
   open: load,
@@ -231,7 +255,7 @@ field('name').oninput = () => {
   dirty = true;
   if (selected) selected.name = field('name').value.trim() || 'Untitled ring';
 };
-for (const id of ['speed', 'rest', 'intro'])
+for (const id of ['speed', 'rest', 'noteGap', 'intro'])
   field(id).oninput = () => {
     dirty = true;
     refresh();

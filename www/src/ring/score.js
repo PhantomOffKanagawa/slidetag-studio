@@ -56,6 +56,16 @@ export function eventNotes(events) {
   }
   return { notes, length: at };
 }
+// Apply after speed scaling and before splitting long holds into receiver events.
+export function separateNotes(notes, gap) {
+  if (!gap) return notes;
+  return notes.map((note, i) => {
+    if (note.end !== notes[i + 1]?.at) return note;
+    const pause = Math.min(gap, Math.floor((note.end - note.at) / 2));
+    // Both a tone and a rest must last at least 10 ms.
+    return pause < 10 ? note : { ...note, end: note.end - pause };
+  });
+}
 export function serializeNotes(notes, length, previewOnly = false) {
   const events = [];
   function emit(f, t) {
