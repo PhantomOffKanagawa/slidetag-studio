@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#what-it-does"><img src="docs/readme/btn-what.png" alt="What it is" width="200"></a>
-  <a href="https://phantomoffkanagawa.github.io/slidetag-studio/"><img src="docs/readme/btn-live.png" alt="Try it live" width="200"></a>
+  <a href="https://tagstudio.spooo.ky/"><img src="docs/readme/btn-live.png" alt="Try it live" width="200"></a>
   <a href="#install"><img src="docs/readme/btn-install.png" alt="Install it" width="200"></a>
 </p>
 
@@ -34,7 +34,7 @@ Not affiliated with Kodak or RETO.
 
 ## Install
 
-- **Web:** open <https://phantomoffkanagawa.github.io/slidetag-studio/> in Chrome or Edge
+- **Web:** open <https://tagstudio.spooo.ky/> in Chrome or Edge
   (Android, Windows, macOS, Linux, ChromeOS). Nothing to install; it works offline after the
   first visit and can be added to the home screen.
 - **Android app:** download the APK from the
@@ -42,6 +42,19 @@ Not affiliated with Kodak or RETO.
   open it. It is a debug build, so Android asks you to allow installing from your browser, and
   a newer release cannot be installed over an older one: uninstall first.
 - **iPhone / iPad:** see [iOS](#ios).
+
+## Custom ringtones · optional P2 web beta
+
+[Open Ring Studio](https://tagstudio.spooo.ky/ring.html) to draw a ring or
+import your own MIDI or tone-v1 JSON. Editing works without firmware changes.
+To send a ring, use Chrome on Android and a compatible MS01 running P2.
+
+[Read the installation guide](docs/p2-beta.md) before
+[setting up P2](https://tagstudio.spooo.ky/firmware.html#rings).
+You need the original T015D004 1.0.30 update ZIP and a tag running that stock
+version. The beta has been tested on one tag. Installation can permanently
+disable a tag and no independent recovery has been verified. The Android APK
+release is separate from this web beta.
 
 ## What it does
 

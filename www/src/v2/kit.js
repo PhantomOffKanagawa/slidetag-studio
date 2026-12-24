@@ -9,6 +9,8 @@ export { escapeHtml };
 
 /** Inline stroke icons. `extra` is appended to the <svg> attributes. */
 const PATHS = {
+  music: '<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/>',
+  update: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',

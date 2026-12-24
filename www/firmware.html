@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en" class="v2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Firmware updates · SlideTag Studio</title>
+    <link rel="stylesheet" href="v2.css" />
+    <link rel="icon" href="icon.svg" />
+    <style>
+      [hidden] {
+        display: none !important;
+      }
+      main {
+        padding: 4px 16px calc(32px + var(--v2-safe-bottom));
+      }
+      .v2-card {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+        overflow-wrap: anywhere;
+      }
+      h2,
+      p,
+      pre {
+        margin: 0;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      .v2-bar a {
+        padding: 10px;
+        font-size: 24px;
+      }
+      .v2-app button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .v2-app button {
+        white-space: normal;
+      }
+      .v2-app .v2-input {
+        font-size: 16px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .v2-note,
+      summary {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+      }
+      .row button {
+        flex: none;
+      }
+      #power {
+        display: grid;
+        gap: 8px;
+        padding: 12px;
+        background: var(--v2-surface2);
+        border-radius: 10px;
+      }
+      input[type='checkbox'],
+      progress {
+        accent-color: var(--v2-accent);
+      }
+      .tick {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 14px;
+      }
+      .tick input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 1px 0;
+      }
+      .warn {
+        color: var(--v2-warn);
+      }
+      pre,
+      code {
+        font: 13px/1.5 var(--v2-mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #pairing,
+      #pairing label {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+      }
+      #pairing {
+        gap: 14px;
+      }
+      #localCheck button {
+        width: 100%;
+        margin-block: 8px;
+      }
+      #notes {
+        white-space: pre-line;
+      }
+      #status {
+        padding: 12px;
+        border-radius: 8px;
+        background: var(--v2-tonal-bg);
+        color: var(--v2-tonal-fg);
+      }
+      #status.error {
+        color: var(--v2-warn);
+        background: var(--v2-surface2);
+      }
+      progress {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="v2-app">
+      <header class="v2-bar pad">
+        <a href="./#tags" id="back" aria-label="Back to Your tags">←</a>
+        <h1>Firmware updates</h1>
+        <span class="v2-sec" id="buildLabel">MS01</span>
+      </header>
+      <main class="v2-scroll">
+        <section class="v2-card" id="rings">
+          <h2>Custom ringtones · P2 beta</h2>
+          <p class="v2-note">
+            For SlideTag MS01 (T015D004) on stock 1.0.30. Use Chrome on Android. You’ll need the original
+            1.0.30 update ZIP. Your tag alone can’t supply this file.
+          </p>
+          <details>
+            <summary>Before you start</summary>
+            <p class="v2-note">
+              Use a trusted copy of the original T015D004 update. Leave the ZIP unopened. If you don’t have
+              it, ask your supplier. Studio checks the file locally. No provider URL is required for P2.
+            </p>
+            <p class="v2-note">
+              Only one tag has been tested. A failed installation could permanently disable yours. There’s no
+              verified rollback or PIN reset. Use a spare tag, back up photos and use fresh power. Keep at
+              least 50% battery.
+            </p>
+            <p class="v2-note">
+              You can try rings without using storage. A new permanent save or clear uses one of 14 slots. The
+              last slot is reserved for clearing. The ring also changes unwanted-tracking alerts.
+            </p>
+          </details>
+          <button class="v2-cta" id="loadDiagnostic">Set up P2 beta</button>
+          <a class="v2-link" href="ring.html">Already installed? Open Ring Studio →</a>
+        </section>
+        <section class="v2-card">
+          <h2 id="tagName">SlideTag</h2>
+          <p id="saved" class="v2-note"></p>
+          <label for="current">Installed version</label>
+          <div class="row">
+            <input
+              id="current"
+              disabled
+              class="v2-input"
+              placeholder="1.0.29"
+              maxlength="9"
+              autocomplete="off"
+            />
+            <button id="read" class="v2-tonal">Read tag</button>
+          </div>
+          <p class="v2-note">
+            Wake MS01 with the rear button. Only enter an installed version you have verified independently.
+          </p>
+          <div id="versionFilter" hidden>
+            <label for="candidate">Check a specific version</label>
+            <div class="row">
+              <input id="candidate" class="v2-input" list="choices" maxlength="9" autocomplete="off" />
+              <datalist id="choices">
+                <option value="1.0.30"></option>
+                <option value="1.0.29"></option>
+                <option value="1.0.27"></option>
+              </datalist>
+              <button class="v2-tonal" id="match">Check tag</button>
+            </div>
+            <p class="v2-note">
+              Choose a version, then select MS01. Chrome filters by the advertised version. If nothing
+              appears, wake the tag or try a different version. An empty list is inconclusive.
+            </p>
+          </div>
+          <div id="power" hidden>
+            <strong id="batteryStatus" role="status">Battery unknown</strong>
+            <p id="batteryHelp" class="v2-note"></p>
+            <button id="checkBattery" class="v2-tonal" disabled>Check battery</button>
+          </div>
+          <h2>Other updates</h2>
+          <label id="providerLabel" for="provider">Update provider or GitHub URL</label>
+          <input
+            id="provider"
+            disabled
+            class="v2-input"
+            type="url"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="https://…"
+          />
+          <p class="v2-note">
+            Enter a trusted HTTPS release feed, public GitHub repo or release URL. Never share a personalized
+            firmware ZIP.
+          </p>
+          <label class="tick"
+            ><input type="checkbox" id="remember" />Remember this address on this device</label
+          >
+          <button id="check" disabled class="v2-cta">Check for updates</button>
+
+          <button class="v2-tonal" id="openFile">Choose firmware file</button>
+          <input type="file" id="firmwareFile" hidden />
+          <p class="v2-note">Choose a .stpin patch or a verified SlideTag ZIP. Files stay on this device.</p>
+          <button id="forget" class="v2-link" hidden>Forget provider</button>
+        </section>
+        <section class="v2-card" id="release" hidden>
+          <div class="row"><span class="v2-sec">Selected release</span><strong id="latest"></strong></div>
+          <h2 id="comparison"></h2>
+          <p id="notes" class="v2-note"></p>
+          <p id="policy" class="warn"></p>
+          <div id="package" hidden>
+            <p id="host" class="v2-note"></p>
+            <details>
+              <summary>Package SHA-256</summary>
+              <code id="hash"></code>
+            </details>
+          </div>
+          <a class="v2-link" id="asset" hidden target="_blank" rel="noopener noreferrer"
+            >Save GitHub asset, then choose the file here</a
+          >
+          <div id="pairing" hidden>
+            <p class="warn">
+              Tested on one tag. An update can permanently disable yours. No recovery path has been verified.
+              Install privately and choose a unique PIN you don’t use elsewhere.
+            </p>
+            <button class="v2-tonal" id="chooseBase" aria-describedby="baseName">
+              Choose original 1.0.30 ZIP
+            </button>
+            <input id="baseZip" type="file" accept=".zip" hidden />
+            <p id="baseName" class="v2-note" aria-live="polite" hidden></p>
+            <label
+              >New tag PIN<input
+                class="v2-input"
+                id="pin"
+                type="password"
+                inputmode="numeric"
+                maxlength="12"
+                autocomplete="off"
+                placeholder="4–12 digits"
+            /></label>
+            <label
+              >Repeat PIN<input
+                class="v2-input"
+                id="repeat"
+                type="password"
+                inputmode="numeric"
+                maxlength="12"
+                autocomplete="off"
+            /></label>
+            <p class="v2-note">
+              Longer PINs are harder to guess. Keep yours for sending songs. Studio builds the update locally.
+              Treat the completed image and initial Bluetooth transfer as private.
+            </p>
+          </div>
+          <button id="checkBase" class="v2-tonal" hidden>Check tag for 1.0.30</button>
+          <p class="v2-note" id="buildHint" role="status" hidden></p>
+          <button id="download" class="v2-tonal" aria-describedby="buildHint" hidden>
+            Download and verify
+          </button>
+        </section>
+        <section class="v2-card" id="prepare" hidden>
+          <h2>Prepare your tag</h2>
+          <div id="personal" hidden>
+            <p class="warn">
+              The PIN build keeps version 1.0.30. Connected notes can increase battery use. All locator alerts
+              share the song. A failed update could leave the tag unusable.
+            </p>
+            <label class="tick"
+              ><input type="checkbox" id="working" />My tag runs stock 1.0.30, starts normally and has no
+              previous custom installation. I accept the risk of installing experimental PIN firmware.</label
+            >
+          </div>
+          <button id="archive" class="v2-ghost">Save verified update ZIP</button>
+          <p class="v2-note">Keep a copy of your original stock ZIP for diagnostics.</p>
+          <p>
+            Use a fresh battery. Keep your original photos and record your settings. Unlink Find Hub or Find
+            My while the tag is nearby. Close other tag apps.
+          </p>
+          <p class="warn">
+            An interrupted install could disable the tag. Key backup, rollback and recovery are unverified.
+          </p>
+          <div id="prior" hidden>
+            <p class="warn">
+              A previous transfer has no final acknowledgement. Check the history below. Empty counters cannot
+              confirm that an image boots.
+            </p>
+            <label class="tick"
+              ><input type="checkbox" id="resolved" />I independently verified normal startup and the
+              installed version before starting a new update.</label
+            >
+          </div>
+          <label class="tick" id="confirmReady"
+            ><input type="checkbox" id="ready" />I verified the version and T015D004 model, unlinked tracking
+            and isolated this tag. This is a fresh update with no interrupted transfer.</label
+          >
+          <p id="mode" class="v2-note"></p>
+          <button id="restart" class="v2-tonal">Restart MS01 into update mode</button>
+          <button id="connect" class="v2-cta">Connect to EH-TEST-FF and check</button>
+          <p class="v2-note">
+            Choose immediately after restart. This name is shared across devices. Only use this check for a
+            fresh install. On a stopped transfer it may clear the saved position.
+          </p>
+        </section>
+        <section class="v2-card" id="install" hidden>
+          <h2 id="target"></h2>
+          <p>
+            Keep this page open and the screen awake. Stay close to the tag. Never remove its battery during
+            an update.
+          </p>
+          <label class="tick"
+            ><input id="consent" type="checkbox" />I recognize this device, trust the provider and accept the
+            risk of an unrecoverable update.</label
+          >
+          <button id="start" class="v2-cta">Install</button>
+          <button id="leave" class="v2-ghost">Disconnect without installing</button>
+          <progress id="progress" max="100" value="0" hidden></progress>
+        </section>
+        <p id="status" role="status" hidden></p>
+        <p class="v2-note" id="keyResult" hidden></p>
+        <a class="v2-link" id="openRing" href="ring.html" hidden>Open Ring Studio →</a>
+        <pre id="report"></pre>
+
+        <details id="diagnostics">
+          <summary>Review an interrupted transfer offline</summary>
+          <p class="warn">
+            Keep the tag powered. Do not reconnect for diagnostics. A data query can clear saved progress.
+            Retain this report and the original ZIP.
+          </p>
+          <p class="v2-note">
+            This history comes from this browser only. No Bluetooth requests are sent here.
+          </p>
+          <pre id="attempt"></pre>
+          <div id="localCheck" hidden>
+            <button id="saveReport" class="v2-tonal" type="button">Save transfer report</button>
+            <button id="chooseLocal" class="v2-tonal">Choose ZIP to verify against the report</button>
+            <input id="localZip" type="file" accept=".zip" hidden />
+            <pre id="evidence"></pre>
+          </div>
+        </details>
+      </main>
+    </div>
+    <script type="module" src="src/firmware/page.js"></script>
+  </body>
+</html>

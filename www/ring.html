@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" class="v2">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; media-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Ring Studio · SlideTag Studio</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="v2.css" />
+    <link rel="stylesheet" href="src/ring/desk.css" />
+  </head>
+  <body>
+    <div class="v2-app">
+      <header class="v2-bar pad">
+        <a href="./#tags" class="v2-ib" aria-label="Back to Your tags">←</a>
+        <h1>Ring Studio</h1>
+        <span class="v2-sec">P2 beta</span>
+      </header>
+      <main class="v2-scroll">
+        <section>
+          <div class="row">
+            <h2>Make a ringtone</h2>
+            <label class="file">Import<input id="file" type="file" accept=".mid,.midi,.json" /></label>
+          </div>
+          <p class="small">
+            Import your own MIDI or tone-v1 JSON file, or draw up to 29 notes below. Pick a clear, audible
+            ring.
+          </p>
+          <p id="choice" hidden></p>
+          <select id="voice" hidden aria-label="MIDI track"></select>
+          <p id="imported" class="small" hidden></p>
+          <div class="row"><span id="stats"></span><span id="preview"></span></div>
+          <audio hidden id="audio" controls preload="metadata" aria-label="Preview"></audio>
+          <p id="fit" role="status" class="small"></p>
+          <details id="editor">
+            <summary>Draw or edit notes</summary>
+            <p class="small">
+              Tap to add or select a note. Drag a note to move it, or drag across empty space to draw a longer
+              note.
+            </p>
+            <div class="tools">
+              <button id="listen">▶ Play edit</button><button id="undo">Undo</button
+              ><button id="clearRoll">New song</button>
+            </div>
+            <canvas
+              id="roll"
+              aria-label="Melody grid. Higher pitches at the top, time from left to right."
+            ></canvas>
+            <input type="range" id="scroll" aria-label="Start beat" min="0" max="32" value="0" />
+            <div id="selection" hidden>
+              <strong id="noteLabel"></strong>
+              <div class="tools">
+                <button id="lower">Pitch −</button><button id="raise">Pitch +</button
+                ><button id="remove">Delete</button>
+              </div>
+              <div class="tools">
+                <button id="shorten">Shorter</button><button id="lengthen">Longer</button
+                ><button id="copy">Repeat</button>
+              </div>
+            </div>
+            <p id="draft" class="small" role="status"></p>
+            <div class="tools"><button id="down">Octave −</button><button id="up">Octave +</button></div>
+            <div class="tools">
+              <label>Tempo <input id="bpm" type="number" min="50" max="240" value="120" /> BPM</label>
+              <label
+                >Grid
+                <select id="snap">
+                  <option value="2">⅛</option>
+                  <option value="4" selected>1/16</option>
+                  <option value="3">Triplet</option>
+                </select></label
+              >
+            </div>
+            <div class="grid">
+              <button id="export">Save JSON</button><button id="apply" class="primary">Use edit</button>
+            </div>
+          </details>
+          <details id="advanced">
+            <summary>Advanced settings</summary>
+            <div class="options">
+              <div class="grid">
+                <button id="natural" aria-pressed="true">Melody</button
+                ><button id="ring" aria-pressed="false">On the tag</button>
+              </div>
+              <label id="opening"><input type="checkbox" id="intro" /> Three opening beeps</label>
+              <label id="restLabel"
+                >Loop pause
+                <input type="number" id="rest" min="0" max="1700" step="1" inputmode="numeric" /> ms</label
+              >
+              <div class="grid">
+                <button id="remember">Remember song</button><button id="forget">Forget song</button>
+              </div>
+              <p class="small" id="storage" role="status"></p>
+            </div>
+          </details>
+        </section>
+        <section>
+          <h2>Connect your tag</h2>
+          <p class="small">
+            Use Android Chrome with P2 installed. A custom ring changes every locator alert, including
+            unwanted-tracking alerts. Confirm you can hear it.
+          </p>
+          <a href="firmware.html#rings">Set up custom rings on a stock tag →</a>
+          <label for="pin">Tag PIN</label>
+          <input
+            id="pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="12"
+            placeholder="4–12 digits"
+          />
+          <p class="small">Use the PIN you chose at installation. Studio clears it when you leave.</p>
+          <button data-action="set">Try until restart</button>
+          <section id="p2">
+            <h3>Keep after restart</h3>
+            <p class="small">
+              Check your tag before each save. A replacement or clear uses one of 14 slots. The last slot is
+              for clearing. Slots cannot be reused.
+            </p>
+            <button data-action="inspect-storage">Check tag storage</button>
+            <p id="probe" class="small" role="status"></p>
+            <button class="primary" data-action="p2-save">Save across restarts</button>
+            <p class="small">
+              Studio remembers the ring identifier on this browser for verification. Keep the tag powered
+              until it confirms the save.
+            </p>
+          </section>
+          <progress hidden id="progress" max="1" value="0" aria-label="Notes received"></progress>
+          <p id="result" aria-live="polite" role="status"></p>
+          <details id="manage">
+            <summary>Check or reset</summary>
+            <div class="options">
+              <p class="small">
+                Check without ringing. Restore preset changes the active ring until the next restart.
+              </p>
+              <div class="grid">
+                <button data-action="check">Check song</button
+                ><button data-action="check-preset">Check preset</button>
+                <button data-action="restore">Restore preset</button><button id="clear">Clear PIN</button>
+              </div>
+              <button data-action="p2-clear">Clear saved ring</button>
+              <a href="firmware.html">Firmware updates →</a>
+            </div>
+          </details>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="src/ring/desk.js"></script>
+  </body>
+</html>

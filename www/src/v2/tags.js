@@ -172,12 +172,25 @@ export function initTags(root) {
           ${list}
           <button class="v2-tonal" type="button" data-r="add">${icon('plus', { size: 20 })}Add a tag</button>
         </div>
+        <div class="v2-card tag-actions">
+          <button type="button" data-r="ring" ${tag.busy ? 'disabled' : ''}>
+            ${icon('music')}Ring Studio${icon('chevron', {size:18})}
+          </button>
+          <button type="button" data-r="firmware" ${tag.busy ? 'disabled' : ''}>
+            ${icon('update')}Firmware updates${icon('chevron', {size:18})}
+          </button>
+        </div>
         ${detail}
         ${tools}
       </div>
       ${sheet}`;
 
     const q = (name) => root.querySelector(`[data-r="${name}"]`);
+    for (const page of ['firmware', 'ring']) q(page).onclick = async () => {
+      if (tag.busy) return;
+      await tag.disconnect();
+      location.assign(page + '.html');
+    };
     for (const node of root.querySelectorAll('[data-pick]')) {
       node.onclick = async () => {
         if (node.dataset.pick === devices.activeId) return;

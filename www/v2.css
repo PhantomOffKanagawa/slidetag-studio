@@ -393,3 +393,9 @@ html.v2 label:has(> input[data-r='camera']) { display: none; }
 .v2-app input[type='checkbox'][role='switch']::before { content: ''; display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%; background: var(--v2-text); transition: transform 0.12s; }
 .v2-app input[type='checkbox'][role='switch']:checked { background: var(--v2-accent); }
 .v2-app input[type='checkbox'][role='switch']:checked::before { transform: translateX(16px); }
+.tag-actions {margin:16px 16px 0;overflow:hidden}
+.tag-actions button {display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 16px;background:none;border:0;color:inherit;font:500 15px var(--v2-sans);cursor:pointer}
+.tag-actions button+button{border-top:1px solid var(--v2-line)}
+.tag-actions svg{color:var(--v2-accent)}
+.tag-actions svg:last-child{margin-left:auto;color:var(--v2-muted)}
+.tag-actions button:hover{background:var(--v2-hover)}
