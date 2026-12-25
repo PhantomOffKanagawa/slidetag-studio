@@ -6,6 +6,16 @@ import { TagError, sleep, withTimeout } from '../errors.js';
 /** BluetoothDevice objects the browser has granted us, by device.id. */
 const granted = new Map();
 
+// Keep the actual display handle in this page only. A version or battery
+// chooser can grant the same GATT service needed for the later restart.
+export async function chooseDisplay(bt, options) {
+  if (!bt?.requestDevice) throw Error('Web Bluetooth unavailable. Try Chrome on Android over HTTPS.');
+  const device = await bt.requestDevice({ ...options, optionalServices: [SERVICE_UUID] });
+  if (!device.id || device.name !== 'MS01') throw Error('Choose the MS01 display.');
+  granted.set(device.id, device);
+  return device;
+}
+
 export const webTransport = {
   kind: 'web',
   /** The browser owns device discovery; we can only open its chooser. */
@@ -62,11 +72,8 @@ export const webTransport = {
     let server;
     for (let attempt = 1; ; attempt++) {
       try {
-        server = await withTimeout(
-          device.gatt.connect(),
-          timeoutMs,
-          'The tag did not respond.',
-          () => device.gatt.disconnect(),
+        server = await withTimeout(device.gatt.connect(), timeoutMs, 'The tag did not respond.', () =>
+          device.gatt.disconnect(),
         );
         break;
       } catch (error) {

@@ -157,17 +157,22 @@
         <section id="identify" class="v2-card">
           <h2>Check your tag</h2>
           <p class="v2-note">Wake <strong id="tagName">MS01</strong> with the rear button. Keep other tags away.</p>
-          <button id="read" class="v2-cta">Read tag</button>
-          <div id="versionFilter" hidden>
-            <label for="candidate">Which version should Chrome look for?</label>
+          <button id="read" class="v2-cta">Check my tag</button>
+          <p id="rangeStatus" role="status" class="v2-note" hidden></p>
+          <details id="exactOptions">
+            <summary id="exactSummary">I know the version</summary>
+          <div id="versionFilter">
+            <label for="candidate">Confirm version and battery</label>
             <div class="row">
               <select id="candidate" class="v2-input">
                 <option>1.0.30</option><option>1.0.29</option><option>1.0.28</option><option>1.0.27</option>
               </select>
-              <button class="v2-cta" id="match">Check tag</button>
+              <button class="v2-cta" id="match">Check both</button>
             </div>
-            <p class="v2-note">Start with 1.0.30. If MS01 doesn’t appear, wake it and try another version.</p>
+            <p class="v2-note">Checks version and at least 50% battery together. If no tag appears, try another version or check version alone.</p>
+            <button id="versionOnly" class="v2-link">Check version only</button>
           </div>
+          </details>
           <p id="saved" class="v2-note"></p>
           <details id="manual"><summary>Enter a verified version manually</summary>
             <label for="current">Installed version</label>
@@ -291,7 +296,7 @@
               Treat the completed image and initial Bluetooth transfer as private.
             </p>
           </div>
-          <button id="checkBase" class="v2-tonal" hidden>Check tag for 1.0.30</button>
+          <button id="checkBase" class="v2-tonal" hidden>Check 1.0.30 and battery</button>
           <p class="v2-note" id="buildHint" role="status" hidden></p>
           <button id="download" class="v2-tonal" aria-describedby="buildHint" hidden>
             Download and verify
@@ -357,7 +362,7 @@
         <div id="stockDone" class="v2-card" hidden>
           <h2>Wait for normal startup</h2>
           <p>After MS01 starts normally, check for 1.0.30 before continuing. Don’t repeat the stock update.</p>
-          <button id="continueSetup" class="v2-cta">Check for 1.0.30</button>
+          <button id="continueSetup" class="v2-cta">Check 1.0.30 and battery</button>
         </div>
         <p id="status" role="status" hidden></p>
         <p class="v2-note" id="keyResult" hidden></p>

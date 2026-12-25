@@ -8,7 +8,7 @@ import {
   recentBattery,
 } from '../www/src/firmware/battery.js';
 import { readBattery, readVersion } from '../www/src/firmware/bluetooth.js';
-import { parseAdvert } from '../www/src/protocol.js';
+import { SERVICE_UUID, parseAdvert } from '../www/src/protocol.js';
 import { SlideTag } from '../www/src/tag.js';
 
 const id = 'first';
@@ -61,7 +61,7 @@ test('filters require correct company, format, version and a battery byte', () =
 test('a Chrome threshold match gives a lower bound without inventing an exact level', async () => {
   const bt = {
     async requestDevice(options) {
-      assert.deepEqual(options, { filters: fields });
+      assert.deepEqual(options, { filters: fields, optionalServices: [SERVICE_UUID] });
       return { id, name: 'MS01' };
     },
   };
@@ -137,12 +137,12 @@ test('raw Web Bluetooth advertisements supply version and exact percentage from 
     configurable: true,
     value: { bluetooth: { requestDevice: async () => display } },
   });
-  assert.deepEqual(await readVersion(), { id, version, battery: 79 });
+  assert.deepEqual(await readVersion(), { id, version, battery: 79, pinBoard: true });
   assert.equal(signal.aborted, true);
   level = 0;
-  assert.deepEqual(await readBattery(version), { id, version, battery: 0 });
+  assert.deepEqual(await readBattery(version), { id, version, battery: 0, pinBoard: true });
   level = 255;
-  assert.deepEqual(await readBattery(version), { id, version, battery: null });
+  assert.deepEqual(await readBattery(version), { id, version, battery: null, pinBoard: true });
   assert.deepEqual(await readBattery(version, true), { id, version, batteryMinimum: 50 });
   display.name = 'other';
   await assert.rejects(readVersion(), /MS01/);
@@ -190,4 +190,60 @@ test('the transfer journal keeps a battery estimate or bound with no display ID 
     assert.deepEqual(a.battery, { checkedAt: new Date(1000).toISOString(), ...expected });
     assert.doesNotMatch(JSON.stringify(a), /secret-id|https/);
   }
+});
+
+test('range chooser grants restart permission without guessing a version', async () => {
+  const { matchSupported } = await import('../www/src/firmware/version-filter.js');
+  const { restart } = await import('../www/src/firmware/bluetooth.js');
+  let choices = 0;
+  const bt = {
+    requestDevice: async ({ filters, optionalServices }) => {
+      choices++;
+      assert.deepEqual(optionalServices, [SERVICE_UUID]);
+      assert.equal(filters.length, 32);
+      const versions = new Set();
+      for (const {
+        manufacturerData: [field],
+      } of filters) {
+        assert.deepEqual([...field.mask], [255, 0, 255, 255]);
+        assert.equal(field.dataPrefix[2], 0x10);
+        versions.add(field.dataPrefix[3]);
+      }
+      assert.deepEqual(versions, new Set([27, 28, 29, 30]));
+      return { id: 'selected', name: 'MS01' };
+    },
+  };
+  assert.deepEqual(await matchSupported(bt), { id: 'selected' });
+  await assert.rejects(
+    restart('selected', () => {
+      throw Error('expired before connection');
+    }),
+    /expired before connection/,
+  );
+  assert.equal(choices, 1);
+});
+
+test('combined board and power check pins the selected revision and exact patch', async () => {
+  const { matchBoardBattery } = await import('../www/src/firmware/battery.js');
+  for (const patch of [29, 30]) {
+    const scan = await matchBoardBattery(
+      {
+        requestDevice: async ({ filters }) => {
+          assert.equal(filters.length, 6);
+          for (const {
+            manufacturerData: [field],
+          } of filters) {
+            assert.equal(field.companyIdentifier, 0x5258);
+            assert.deepEqual([...field.dataPrefix.slice(0, 4)], [0xfd, 0x21, 0x10, patch]);
+            assert.deepEqual([...field.mask.slice(0, 4)], [255, 255, 255, 255]);
+          }
+          return { id, name: 'MS01' };
+        },
+      },
+      '1.0.' + patch,
+    );
+    assert.equal(scan.pinBoard, true);
+    assert.equal(scan.batteryMinimum, 50);
+  }
+  await assert.rejects(matchBoardBattery(null, '1.0.28'), /Unexpected/);
 });

@@ -27,9 +27,11 @@ these audible and check playback. Longer sounds can use more battery.
    tag from Find Hub or Find My nearby, close other Bluetooth apps and
    move other tags away. Keep your phone charged, nearby and awake.
 3. Open [Firmware updates](https://tagstudio.spooo.ky/firmware.html#rings)
-   and choose **Custom ringtones**. Check the tag first. Android Chrome
-   may need you to select the version to look for. An empty chooser
-   does not establish which firmware is installed.
+   and choose **Custom ringtones**. Tap **Check my tag**. Studio reads the
+   exact version when available. Otherwise it can confirm the range
+   1.0.27–1.0.30. Choose an exact version and tap **Check both** to
+   confirm it and the battery threshold together. **I know the version**
+   skips the range check. An empty chooser is inconclusive.
 
    For older 1.0.x stock, prepare the original 1.0.30 update first using a
    provider or local ZIP. Follow the battery and install checks below.
@@ -47,7 +49,7 @@ these audible and check playback. Longer sounds can use more battery.
    Remember it. Studio builds and verifies your update in the browser.
    Keep your PIN private and install away from other people. The PIN
    controls song changes and does not encrypt the firmware transfer.
-5. Complete the battery check (at least 50%). Confirm the precautions,
+5. Recheck the battery if needed (at least 50% within two minutes). Confirm the precautions,
    restart MS01 into update mode, and choose only the newly appearing
    EH-TEST-FF. Check the final button says **Install P2 beta**. Keep
    power on and stay on the page through completion.
@@ -68,9 +70,12 @@ these audible and check playback. Longer sounds can use more battery.
    including the optional two-second intro. Use **Tag preview** to hear the timing.
 2. Enter your PIN and use **Try until restart**. This uses no permanent
    slot. Re-link your tracker if needed and test Ring and Stop.
-3. To keep it, tap **Check tag storage**, select the same MS01, then
+3. To keep it, tap **Check tag storage** and then
    **Save across restarts**. Wait for confirmation. On an unclear result,
    leave power on and do not repeat or clear the write.
+   Studio keeps the connection for 30 seconds between actions. Hiding
+   the idle page releases it. The same tab remembers your selection until
+   you disconnect, clear or change the PIN, leave, or encounter an error.
 4. To check retention, use **Check tag storage** after a normal restart
    without sending anything first. Use the same browser profile. Studio
    keeps a song identifier locally for comparison. Another Bluetooth ID

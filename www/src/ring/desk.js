@@ -46,7 +46,37 @@ function receipts(device) {
   }
   return { savedId, otherIds };
 }
-let probedDevice;
+let probedDevice, songDevice, releaseSession, idleTimer;
+function sessionStatus() {
+  field('songSession').hidden = !songDevice;
+  field('switchTag').disabled = busy;
+  field('switchTag').textContent = connection ? 'Disconnect' : 'Forget tag';
+  field('linkState').textContent = songDevice
+    ? 'MS01 · ' + songDevice.id.slice(-5) + (connection ? ' · Connected' : ' · Selected')
+    : '';
+}
+function endSession() {
+  clearTimeout(idleTimer);
+  const active = connection;
+  connection = null;
+  active?.close();
+  releaseSession?.();
+  releaseSession = null;
+  sessionStatus();
+}
+function forgetDevice() {
+  songDevice = null;
+  allowed.clear();
+  probedDevice = null;
+  field('probe').textContent = '';
+  endSession();
+}
+field('switchTag').onclick = () => {
+  forgetDevice();
+  field('pin').value = '';
+  update();
+  report('Tag disconnected. Enter a PIN to choose another tag.');
+};
 const controls = Array.from(document.querySelectorAll('[data-action]'));
 const supported =
   window.isSecureContext && Boolean(navigator.bluetooth?.requestDevice && crypto.subtle && navigator.locks);
@@ -82,13 +112,17 @@ function update() {
       (needsSong(action) && (!selected || !fit)) ||
       (action.startsWith('p2-') && !allowed.has(action));
   }
+  sessionStatus();
   field('pin').disabled = field('clear').disabled = field('workspace').inert = busy;
   for (const id of ['remember', 'midOut', 'export', 'share']) field(id).disabled = !selected;
   field('play').disabled = !selected;
   field('quickPlay').disabled = busy || !selected;
   field('ring').disabled = !fit;
 }
-field('pin').oninput = update;
+field('pin').oninput = () => {
+  if (songDevice) forgetDevice();
+  update();
+};
 function stop() {
   audio.pause();
   cancelAnimationFrame(raf);
@@ -305,6 +339,7 @@ function showHistory() {
   } catch {}
 }
 field('clear').onclick = () => {
+  forgetDevice();
   field('pin').value = '';
   update();
   report('PIN cleared.');
@@ -322,6 +357,7 @@ async function run(action) {
       ))
   )
     return;
+  clearTimeout(idleTimer);
   allowed.clear();
   const probing = action === 'inspect-storage';
   field('probe').textContent = '';
@@ -333,18 +369,33 @@ async function run(action) {
   update();
   stop();
   progress.hidden = true;
-  notify('Choose the MS01 display. Close any other Bluetooth session.');
+  if (!songDevice) notify('Choose the MS01 display. Close any other Bluetooth session.');
   try {
-    const device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'MS01' }],
-      optionalServices: [serviceId],
-    });
+    const device =
+      songDevice ??
+      (await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: 'MS01' }],
+        optionalServices: [serviceId],
+      }));
     if (epoch !== pageGeneration) return;
     if (writing && (!device.id || device.id !== probedDevice))
       throw Error('Select the same tag you inspected.');
     notify('Pairing with the tag…');
-    connection = await connectSong(device);
-    if (epoch !== pageGeneration) return;
+    if (!device.id || device.name !== 'MS01') throw Error('Choose the MS01 display.');
+    songDevice = device;
+    if (!connection) {
+      const active = await connectSong(device, {
+        onClose: () => {
+          if (!busy && connection) endSession();
+        },
+      });
+      if (epoch !== pageGeneration) {
+        active.close();
+        return;
+      }
+      connection = active;
+    }
+    sessionStatus();
     const answer = await connection.run(
       field('pin').value,
       {
@@ -436,14 +487,16 @@ async function run(action) {
       );
     }
   } catch (e) {
+    forgetDevice();
     if (e.name === 'NotFoundError') notify('No receiver selected or the display service was unavailable.');
     else if (probing && e.message === 'Session expired or disconnected')
       notify('Check that P2 is installed and the PIN is correct.', 'warning');
     else notify(e.message || 'The chime session ended.', 'warning');
   } finally {
-    connection?.close();
-    connection = null;
     busy = false;
+    if (connection && songDevice?.gatt.connected && document.visibilityState === 'visible') {
+      idleTimer = setTimeout(endSession, 30000);
+    } else endSession();
     progress.hidden = true;
     update();
   }
@@ -452,21 +505,32 @@ for (const button of controls)
   button.onclick = async (event) => {
     if (!event.isTrusted || button.disabled || busy) return;
     try {
+      // Keep the firmware lock until the idle link closes. Every operation
+      // still starts a fresh PIN exchange, including a save after inspection.
+      if (releaseSession && connection) {
+        if (document.visibilityState === 'visible') await run(button.dataset.action);
+        return;
+      }
       await navigator.locks.request('slidetag-dfu', { ifAvailable: true }, async (lock) => {
         if (!lock)
           return report('A song or firmware session is open. Finish it before connecting.', 'warning');
         if (document.visibilityState !== 'visible') return;
         await run(button.dataset.action);
+        if (connection)
+          await new Promise((resolve) => {
+            releaseSession = resolve;
+          });
       });
     } catch {
       report('This browser could not reserve the Bluetooth session.', 'warning');
     }
   };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !busy) endSession();
+});
 addEventListener('pagehide', () => {
-  allowed.clear();
-  probedDevice = null;
   pageGeneration++;
-  connection?.close();
+  forgetDevice();
   field('pin').value = '';
   audio.pause();
   update();

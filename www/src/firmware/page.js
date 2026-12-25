@@ -2,7 +2,16 @@ import { p2Hash } from './p2.js';
 import { devices, labelOf, load, save } from '../store.js';
 import { checkProvider, compareVersions, downloadBytes } from './provider.js';
 import { canReadAdvert, connectDfu, readBattery, readVersion, restart } from './bluetooth.js';
-import { matchPinBattery, batteryCheck, CHECK_LIFETIME, MIN_BATTERY, recentBattery } from './battery.js';
+import { matchSupported } from './version-filter.js';
+import {
+  matchBoardBattery,
+  matchBattery,
+  matchPinBattery,
+  batteryCheck,
+  CHECK_LIFETIME,
+  MIN_BATTERY,
+  recentBattery,
+} from './battery.js';
 import { journal, lastAttempt, compareArchive } from './recovery.js';
 import { install, preflight } from './dfu.js';
 
@@ -35,7 +44,7 @@ const provider = () => $('provider').value.trim();
 const saved = devices.active;
 const stored = load('firmwareProvider', {}).url || '';
 let release, bundle, link, scannedId;
-let power, powerTimer;
+let power, powerTimer, rangeId;
 const automaticRead = canReadAdvert();
 let filterOnly = !automaticRead;
 let busy = false,
@@ -73,19 +82,20 @@ function setPower(scan, checkedAt = Date.now()) {
   power = null;
   if (!scan) return;
   power = batteryCheck(scan, current(), scannedId, checkedAt);
+  power.pinBoard = scan.pinBoard === true;
   scannedId = scan.id;
   powerTimer = setTimeout(refresh, Math.max(0, checkedAt + CHECK_LIFETIME - Date.now()));
 }
 
 function requirePower() {
-  if (!power?.passed || !recentBattery(power, scannedId, current()))
+  if ((release?.custom && !power?.pinBoard) || !power?.passed || !recentBattery(power, scannedId, current()))
     throw Error('Check the battery on the same MS01 before a new update.');
 }
 
 function renderPower() {
   show('power', !!current() && !attempted);
   const fresh = recentBattery(power, scannedId, current());
-  const allowed = fresh && power.passed;
+  const allowed = fresh && power.passed && (!release?.custom || power.pinBoard);
   const minimum = MIN_BATTERY + '%';
   const result = !fresh
     ? power
@@ -110,7 +120,10 @@ function renderPower() {
       (filterOnly && !link ? ' Chrome can match the range. An empty list is inconclusive.' : ''),
   );
   $('checkBattery').disabled = busy || !!releaseLock || attempted || !!link || !current();
-  text('checkBattery', filterOnly ? 'Check for ' + MIN_BATTERY + '–100%' : 'Check battery');
+  text(
+    'checkBattery',
+    allowed ? 'Recheck battery' : filterOnly ? 'Check for ' + MIN_BATTERY + '–100%' : 'Check battery',
+  );
   return allowed;
 }
 
@@ -155,6 +168,7 @@ function refresh() {
   for (const id of [
     'current',
     'match',
+    'versionOnly',
     'candidate',
     'read',
     'provider',
@@ -175,7 +189,10 @@ function refresh() {
     'archive',
   ]) {
     $(id).disabled =
-      busy || !!releaseLock || (attempted && !['read', 'match', 'candidate'].includes(id)) || !!link;
+      busy ||
+      !!releaseLock ||
+      (attempted && !['read', 'match', 'versionOnly', 'candidate'].includes(id)) ||
+      !!link;
   }
   $('check').disabled ||= !provider();
   $('verifyCustom').disabled ||=
@@ -348,6 +365,7 @@ $('remember').onchange = () => {
   if (!$('remember').checked) forget();
 };
 $('current').oninput = () => {
+  clearRange();
   scannedId = null;
   setPower(null);
   if (release?.custom || release?.prerequisite) resetProvider();
@@ -416,17 +434,54 @@ function action(id, task) {
   };
 }
 
-show('read', automaticRead);
-show('versionFilter', !automaticRead);
+function clearRange() {
+  rangeId = null;
+  show('rangeStatus', false);
+  text('exactSummary', 'I know the version');
+  text('read', 'Check my tag');
+}
+async function checkTag() {
+  clearRange();
+  if (!filterOnly || globalThis.Capacitor?.isNativePlatform?.()) return detect();
+  scannedId = null;
+  setPower(null);
+  $('current').value = '';
+  text('saved', '');
+  if (!attempted) {
+    if (release?.custom || release?.prerequisite) resetProvider();
+    else compare();
+  }
+  message('Choose MS01 advertising 1.0.27 through 1.0.30.');
+  let device;
+  try {
+    device = await matchSupported(navigator.bluetooth);
+  } catch (e) {
+    if (e.name === 'NotFoundError')
+      throw Error('No selection. Wake MS01 and try again. Its version is still unknown.');
+    throw e;
+  }
+  rangeId = device.id;
+  message('');
+  text(
+    'rangeStatus',
+    'MS01 matches 1.0.27–1.0.30. Chrome needs one more selection to confirm the exact version.',
+  );
+  show('rangeStatus', true);
+  text('read', 'Choose another tag');
+  text('exactSummary', 'Confirm version for installation');
+  $('exactOptions').open = true;
+}
+
 function candidate(version) {
   if (!Array.from($('candidate').options).some((o) => o.value === version))
     $('candidate').add(new Option(version, version));
   $('candidate').value = version;
 }
 candidate(saved?.firmware || '1.0.30');
-action('read', () => detect());
-action('checkBase', () => detect('1.0.30'));
-action('match', () => detect($('candidate').value.trim()));
+action('read', checkTag);
+action('checkBase', () => detect('1.0.30', true));
+action('match', () => detect($('candidate').value.trim(), true));
+action('versionOnly', () => detect($('candidate').value.trim()));
 action('checkBattery', async () => {
   setPower(null);
   refresh();
@@ -453,7 +508,8 @@ action('checkBattery', async () => {
   message('');
 });
 
-async function detect(candidate) {
+async function detect(candidate, withPower = false) {
+  const opened = Date.now();
   if (candidate === '') throw new Error('Enter a version to check.');
   message(
     candidate ? 'Select MS01 advertising ' + candidate + '.' : 'Looking for the display firmware version…',
@@ -468,19 +524,35 @@ async function detect(candidate) {
   }
   let scan;
   try {
-    scan = await readVersion(candidate);
+    const combined = withPower && !globalThis.Capacitor?.isNativePlatform?.();
+    if (combined) {
+      const board = $('customSource').value !== 'stock' && ['1.0.29', '1.0.30'].includes(candidate);
+      scan = await (board ? matchBoardBattery : matchBattery)(navigator.bluetooth, candidate);
+    } else scan = await readVersion(candidate);
+    if (rangeId && scan.id !== rangeId) throw Error('Select the same MS01 or choose another tag first.');
   } catch (e) {
     if (!globalThis.Capacitor?.isNativePlatform?.()) {
-      show('versionFilter', true);
-      filterOnly = true;
+      if (candidate) $('exactOptions').open = true;
+      else if (e.name !== 'NotFoundError' && navigator.bluetooth) {
+        text('read', 'Check 1.0.27–1.0.30');
+        filterOnly = true;
+        throw Error('Could not read the broadcast. Check the version range or choose a specific version.');
+      }
     }
     if (candidate && e.name === 'NotFoundError')
-      throw new Error('No matching tag selected. The installed version has not been verified.');
+      throw new Error(
+        withPower
+          ? 'No match confirmed. Check version only or try another version.'
+          : 'No matching tag selected. The installed version has not been verified.',
+      );
     throw e;
   }
+  clearRange();
+  $('exactOptions').open = false;
   scannedId = scan.id;
   $('current').value = scan.version;
-  if (scan.battery !== undefined) {
+  if (scan.batteryMinimum) setPower(scan, opened);
+  else if (scan.battery !== undefined) {
     filterOnly = false;
     setPower(scan);
   }
@@ -611,13 +683,16 @@ action('continueSetup', async () => {
   if (!prior || prior.hash !== release.hash || prior.phase !== 'execute acknowledged')
     throw Error('Check your transfer report before continuing.');
   checkHistory(prior);
-  const scan = await readVersion('1.0.30');
+  const opened = Date.now();
+  const scan = globalThis.Capacitor?.isNativePlatform?.()
+    ? await readVersion('1.0.30')
+    : await matchBoardBattery(navigator.bluetooth, '1.0.30');
   if (scan.version !== '1.0.30') throw Error('Stock 1.0.30 was not confirmed. Do not repeat the update.');
   attempted = false;
   show('stockDone', false);
   $('current').value = scan.version;
   scannedId = scan.id;
-  setPower(null);
+  setPower(scan, opened);
   resetProvider();
   show('progress', false);
   text('report', '');
@@ -812,7 +887,7 @@ async function prepare() {
     }
     clearPin();
     show('pairing', false);
-    setPower(null);
+    if (!power?.pinBoard || !recentBattery(power, scannedId, current())) setPower(null);
     filterOnly = true;
     if (!navigator.locks || globalThis.Capacitor?.isNativePlatform?.())
       throw Error('Use Android Chrome for the P2 beta.');
@@ -852,7 +927,7 @@ action('restart', async () => {
   requirePower();
   guardCustom();
   rebooted = true;
-  message('Choose MS01 to check tracking status and request a restart.');
+  message('Checking tracking status on the selected MS01 before restart…');
   try {
     await restart(scannedId, () => {
       requirePower();

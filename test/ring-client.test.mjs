@@ -304,12 +304,15 @@ test('Persistent commits require the distinct authenticated command', async () =
 });
 
 test('Losing a persistent commit never repeats it or falls back to RAM', async () => {
+  let closed = 0;
   const tag = new Tag(),
-    session = await connectSong(tag);
+    session = await connectSong(tag, { onClose: () => closed++ });
   tag.simulate = (op) => (op === 96 ? 'lost' : null);
   await assert.rejects(session.run(key, score, { action: 'p2-save' }), /unconfirmed/);
   assert.equal(tag.commands.filter((op) => op === 96).length, 1);
   assert.ok(!tag.commands.includes(7));
+  session.close();
+  assert.equal(closed, 1);
   assert.equal(tag.closes, 1);
 });
 test('D1 accepts only authenticated storage summaries and never stages notes', async () => {

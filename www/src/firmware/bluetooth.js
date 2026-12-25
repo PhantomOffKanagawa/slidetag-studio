@@ -1,5 +1,5 @@
 import { COMPANY_IDS, parseAdvert } from '../protocol.js';
-import { webTransport } from '../transport/web.js';
+import { chooseDisplay, webTransport } from '../transport/web.js';
 import { SlideTag } from '../tag.js';
 import { matchVersion } from './version-filter.js';
 import { matchBattery } from './battery.js';
@@ -48,7 +48,7 @@ export async function readVersion(candidate) {
   }
   const bt = radio();
   if (candidate) return matchVersion(bt, candidate);
-  const device = await bt.requestDevice({
+  const device = await chooseDisplay(bt, {
     filters: [{ name: 'MS01' }],
     optionalManufacturerData: COMPANY_IDS,
   });
@@ -70,7 +70,13 @@ export async function readVersion(candidate) {
                 ...new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
               ),
             );
-            if (adv) resolve({ id: device.id, version: adv.firmware, battery: adv.battery });
+            if (adv)
+              resolve({
+                id: device.id,
+                version: adv.firmware,
+                battery: adv.battery,
+                pinBoard: id === 0x5258 && data.getUint8(0) === 0xfd && adv.hardware === 0x21,
+              });
           }
         },
         { signal },
@@ -104,7 +110,9 @@ export async function restart(expectedId, checkBeforeRestart) {
   const transport = native ? (await import('../transport/native.js')).nativeTransport : webTransport;
   const device = native
     ? await (await client()).requestDevice({ namePrefix: 'MS01' })
-    : await transport.choose({ name: 'MS01' });
+    : expectedId && webTransport.has(expectedId)
+      ? { id: expectedId, name: 'MS01' }
+      : await transport.choose({ name: 'MS01' });
   if (device.name !== 'MS01') throw new Error('Choose the MS01 display.');
   const id = native ? device.deviceId : device.id;
   if (expectedId && expectedId !== id)

@@ -1,3 +1,4 @@
+import { chooseDisplay } from '../transport/web.js';
 import { compareVersions } from './provider.js';
 import { versionFilters } from './version-filter.js';
 
@@ -32,7 +33,7 @@ export function batteryFilters(version) {
 
 // No name-only fallback. Cancelling or seeing no match leaves the level unknown.
 export async function matchBattery(bt, version) {
-  const device = await bt.requestDevice({ filters: batteryFilters(version) });
+  const device = await chooseDisplay(bt, { filters: batteryFilters(version) });
   if (!device.id || device.name !== 'MS01') throw Error('Choose the original MS01 display.');
   return { id: device.id, version, batteryMinimum: MIN_BATTERY };
 }
@@ -65,6 +66,11 @@ export function recentBattery(check, id, version, now = Date.now()) {
 // The PIN image was tested on one board revision only.
 export async function matchPinBattery(bt) {
   const version = '1.0.30';
+  return matchBoardBattery(bt, version);
+}
+
+export async function matchBoardBattery(bt, version) {
+  if (!['1.0.29', '1.0.30'].includes(version)) throw Error('Unexpected board version.');
   const filters = batteryFilters(version).filter(
     ({ manufacturerData: [m] }) => m.companyIdentifier === 0x5258 && m.dataPrefix[0] === 0xfd,
   );
@@ -75,7 +81,6 @@ export async function matchPinBattery(bt) {
     m.dataPrefix[1] = 0x21;
     m.mask[1] = 255;
   }
-  const device = await bt.requestDevice({ filters });
-  if (!device.id || device.name !== 'MS01') throw Error('Select the original MS01 display.');
-  return { id: device.id, version, batteryMinimum: MIN_BATTERY };
+  const device = await chooseDisplay(bt, { filters });
+  return { id: device.id, version, batteryMinimum: MIN_BATTERY, pinBoard: true };
 }

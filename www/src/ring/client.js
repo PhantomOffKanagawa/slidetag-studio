@@ -206,7 +206,7 @@ export async function transfer(
 }
 
 const sessions = new WeakSet();
-export async function connectSong(device, { timeout = 4500 } = {}) {
+export async function connectSong(device, { timeout = 4500, onClose = () => {} } = {}) {
   if (!device?.gatt || device.gatt.connected || sessions.has(device))
     throw Error('Use a new, dedicated display connection with no photo transfer in progress.');
   sessions.add(device);
@@ -222,6 +222,7 @@ export async function connectSong(device, { timeout = 4500 } = {}) {
     device.removeEventListener('gattserverdisconnected', close);
     if (device.gatt.connected) device.gatt.disconnect();
     sessions.delete(device);
+    onClose();
   }
   function receive(e) {
     const value = e.target.value;
